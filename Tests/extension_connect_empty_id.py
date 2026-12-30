@@ -4,7 +4,7 @@ extension id, runtime.connect("", {name}), hears what the worker posts as
 the worker posted it. In a hidden probe, with a local extension.
 
 Build first (`./build.sh`), then `python3 Tests/extension_connect_empty_id.py`.
-A copy of build/Search.app under a bundle id of its own, hidden, in a world
+A copy of build/Kern.app under a bundle id of its own, hidden, in a world
 of its own with split_view.py's harness; the copy, its WebKit folders and the
 world are removed afterwards.
 
@@ -36,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import split_view as sv  # noqa: E402
 
 sv.use("extension-connect-empty-id")
-BUNDLE = "com.officecommun.search.connectemptyid"
+BUNDLE = "io.github.romeet9.kern.connectemptyid"
 work = Path(tempfile.mkdtemp(prefix="search-connect-empty-id-"))
 
 FILES = {
@@ -88,8 +88,8 @@ open('none', { name: 'none' });
 
 
 def probe_copy():
-    """build/Search.app under a bundle id of its own, signed ad hoc."""
-    app = work / "Search.app"
+    """build/Kern.app under a bundle id of its own, signed ad hoc."""
+    app = work / "Kern.app"
     shutil.copytree(sv.APP, app, symlinks=True)
     subprocess.run(["/usr/libexec/PlistBuddy", "-c", f"Set :CFBundleIdentifier {BUNDLE}", str(app / "Contents/Info.plist")], check=True)
     (app / "Contents/embedded.provisionprofile").unlink(missing_ok=True)

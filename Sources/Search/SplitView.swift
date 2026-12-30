@@ -256,7 +256,8 @@ struct SplitDropMark<Label: View>: View {
 }
 
 extension EnvironmentValues {
-    @Entry var blankPreview = false
+    private struct EntryKey_blankPreview: EnvironmentKey { static var defaultValue: Bool { false } }
+    var blankPreview: Bool { get { self[EntryKey_blankPreview.self] } set { self[EntryKey_blankPreview.self] = newValue } }
 }
 
 struct BlankField: View {

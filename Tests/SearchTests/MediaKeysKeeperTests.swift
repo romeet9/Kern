@@ -23,7 +23,7 @@ final class MediaKeysKeeperTests: XCTestCase {
         let (keeper, _) = keeper(active: true)
         let tab = FakeTab()
         XCTAssertNil(keeper.paused(tab))
-        XCTAssertFalse(keeper.handsBack(tab), "ten seconds up, Search in front: kept")
+        XCTAssertFalse(keeper.handsBack(tab), "ten seconds up, Kern in front: kept")
         XCTAssertTrue(keeper.keeping)
     }
 
@@ -120,7 +120,7 @@ final class MediaKeysKeeperTests: XCTestCase {
         let tab = FakeTab()
         _ = keeper.paused(tab)
         flip()
-        XCTAssertFalse(keeper.handsBack(tab), "Search in front again when they ran out: kept")
+        XCTAssertFalse(keeper.handsBack(tab), "Kern in front again when they ran out: kept")
     }
 
     func testKeepMediaKeysKeepsLastPausedTabInTheBackground() {

@@ -8,21 +8,19 @@ struct SpaceList: View {
     @State private var dragging: UUID?
 
     var body: some View {
-        if browser.spaces.count > 1 {
-            VStack(spacing: 0) {
-                ForEach(browser.spaces) { space in
-                    SpaceRow(space: space, index: index(of: space), count: browser.spaces.count,
-                             dragging: $dragging) { step in
-                        withAnimation(Motion.settle) {
-                            browser.moveSpace(space.id, to: index(of: space) + step)
-                        }
+        VStack(spacing: 0) {
+            ForEach(browser.spaces) { space in
+                SpaceRow(browser: browser, space: space, index: index(of: space), count: browser.spaces.count,
+                         dragging: $dragging) { step in
+                    withAnimation(Motion.settle) {
+                        browser.moveSpace(space.id, to: index(of: space) + step)
                     }
-                    .onDrop(of: [.text], delegate: SpaceOrderDrop(browser: browser, target: space.id,
-                                                                  dragging: $dragging))
                 }
+                .onDrop(of: [.text], delegate: SpaceOrderDrop(browser: browser, target: space.id,
+                                                              dragging: $dragging))
             }
-            .animation(Motion.settle, value: browser.spaces.map(\.id))
         }
+        .animation(Motion.settle, value: browser.spaces.map(\.id))
     }
 
     private func index(of space: Space) -> Int {
@@ -30,10 +28,11 @@ struct SpaceList: View {
     }
 }
 
-/// One space in the list: its icon, name and sign-ins, the arrows to move it
-/// and the handle to carry it. One view per space, so a change of order moves
+/// One space in the list: its colours and symbol, its name, the arrows to
+/// move it, the handle to carry it and the way to its colours. One view per space, so a change of order moves
 /// the row.
 private struct SpaceRow: View {
+    let browser: Browser
     let space: Space
     let index: Int
     let count: Int
@@ -43,30 +42,54 @@ private struct SpaceRow: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Rule()
+            if index > 0 { Rule(inset: 48) }
             HStack(spacing: 12) {
-                Image(systemName: space.symbol)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(space.tint ?? Palette.muted)
-                    .frame(width: 18)
-                VStack(alignment: .leading, spacing: 3) {
+                swatch
+                VStack(alignment: .leading, spacing: 2) {
                     Text(space.name)
-                        .font(.system(size: 13))
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Palette.ink)
-                    Text(Spaces.ownsStore(space.id)
-                         ? "Signed out, with its own cookies"
-                         : "Signed in with your other spaces")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Palette.muted)
+                    // Said only where it is not as the others are.
+                    if Spaces.ownsStore(space.id) {
+                        Text("Has its own sign-ins")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Palette.muted)
+                    }
                 }
                 Spacer(minLength: 8)
-                OrderButtons(name: space.name, index: index, count: count, move: move)
-                handle
+                if count > 1 {
+                    OrderButtons(name: space.name, index: index, count: count, move: move)
+                    handle
+                }
+                Pill("Color…") {
+                    let pointer = NSEvent.mouseLocation
+                    SpaceLookPopover.anchor = NSPoint(x: pointer.x - 156, y: pointer.y - 18)
+                    SpaceLookPopover.show(for: browser, space: space.id, below: true)
+                }
+                .accessibilityLabel("Color of \(space.name)")
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 11)
+            .frame(minHeight: 45)
         }
     }
+
+    /// The space's colours, as its column wears them, round its symbol.
+    private var swatch: some View {
+        Circle()
+            .fill(colours.isEmpty ? AnyShapeStyle(Palette.button)
+                  : AnyShapeStyle(LinearGradient(colors: colours, startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .overlay(Circle().strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+            .overlay {
+                Image(systemName: space.symbol)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(colours.isEmpty ? AnyShapeStyle(Palette.muted) : AnyShapeStyle(.white))
+                    .shadow(color: .black.opacity(colours.isEmpty ? 0 : 0.25), radius: 1)
+            }
+            .frame(width: 22, height: 22)
+            .accessibilityHidden(true)
+    }
+
+    private var colours: [Color] { DotField.dots(of: space).map { Color(hex: DotField.hex(at: $0)) } }
 
     /// Carried up or down the list; the rows it passes make room as it comes.
     /// Two columns of three dots, as a grip handle: SF Symbols has no 2×3.

@@ -3,9 +3,9 @@
 without freezing its extension (idea 439).
 
 Build first (`./build.sh`), then `python3 Tests/extension_worker_cryptokey.py`.
-A copy of build/Search.app under a bundle id of its own uses WebKit's default
+A copy of build/Kern.app under a bundle id of its own uses WebKit's default
 store without touching the installed app's data. Pass the path to a different
-Search.app to check that build instead.
+Kern.app to check that build instead.
 
 WebKit's extension service workers can deadlock wrapping or unwrapping keys
 on the web process's main thread. Read the actual key from another extension
@@ -29,7 +29,7 @@ import split_view as sv  # noqa: E402
 
 sv.use("ext-cryptokey")
 work = Path(tempfile.mkdtemp(prefix="search-cryptokey-"))
-BUNDLE = "com.officecommun.search.cryptokey." + secrets.token_hex(5)
+BUNDLE = "io.github.romeet9.kern.cryptokey." + secrets.token_hex(5)
 NAME = "KeyStore"
 NORDPASS = "eiaeiblijfjekdanodkjadfinkhbfgcd"
 
@@ -117,7 +117,7 @@ export async function decrypt() {
 
 
 def probe_copy():
-    app = work / "Search.app"
+    app = work / "Kern.app"
     shutil.copytree(sys.argv[1] if len(sys.argv) > 1 else sv.APP, app, symlinks=True)
     subprocess.run(["/usr/libexec/PlistBuddy", "-c", f"Set :CFBundleIdentifier {BUNDLE}", str(app / "Contents/Info.plist")], check=True)
     (app / "Contents/embedded.provisionprofile").unlink(missing_ok=True)

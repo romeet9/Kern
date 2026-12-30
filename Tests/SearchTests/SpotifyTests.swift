@@ -51,7 +51,7 @@ final class SpotifyTests: XCTestCase {
     }
 
     private func withPrefs(_ body: (Preferences) throws -> Void) rethrows {
-        let keys = ["sidebar", "sidebar.icons", "sidebar.player", SpotifyPlayer.settingKey, SpotifyRowStyle.key,
+        let keys = ["sidebar", "sidebar.icons", "sidebar.player", SpotifyPlayer.settingKey,
                     "sidebar.narrowIcons", "sidebar.narrowed", "sidebar.foldIcons", "sidebar.foldTurned"]
         let saved = keys.map { ($0, Store.settings.object(forKey: $0)) }
         let wasEnabled = Shared.prefs.showsSpotifyPlayer
@@ -339,15 +339,6 @@ final class SpotifyTests: XCTestCase {
     }
 
     func testArtworkAddressesAreReadFromSpotifyAndKeptOnTheTrack() {
-        XCTAssertEqual(SpotifyArtwork.url(from: "spotify:image:abc123")?.absoluteString,
-                       "https://i.scdn.co/image/abc123")
-        XCTAssertEqual(SpotifyArtwork.url(from: "https://i.scdn.co/image/def456")?.absoluteString,
-                       "https://i.scdn.co/image/def456")
-        XCTAssertNil(SpotifyArtwork.url(from: nil))
-        XCTAssertNil(SpotifyArtwork.url(from: "   "))
-        XCTAssertNil(SpotifyArtwork.url(from: "file:///etc/passwd"))
-        XCTAssertNil(SpotifyArtwork.url(from: "http://i.scdn.co/image/abc123"))
-        XCTAssertNil(SpotifyArtwork.url(from: "spotify:image:"))
         XCTAssertTrue(SpotifyBridge.queryScript.contains("artwork url"))
     }
 
@@ -357,49 +348,6 @@ final class SpotifyTests: XCTestCase {
         XCTAssertNotEqual(plain, withArt)
         XCTAssertNil(plain.artworkURL)
         XCTAssertEqual(withArt.artworkURL, "https://i.scdn.co/image/abc")
-    }
-
-    func testSpotifyRowStyleIsThinByDefaultFindableAndPersisted() throws {
-        let keys = [SpotifyRowStyle.key, SpotifyPlayer.settingKey, "sidebar", "sidebar.icons"]
-        let saved = keys.map { ($0, Store.settings.object(forKey: $0)) }
-        let wasEnabled = Shared.prefs.showsSpotifyPlayer
-        defer {
-            Shared.prefs.showsSpotifyPlayer = wasEnabled
-            for (key, value) in saved {
-                if let value { Store.settings.set(value, forKey: key) }
-                else { Store.settings.removeObject(forKey: key) }
-            }
-        }
-        keys.forEach(Store.settings.removeObject(forKey:))
-
-        let row = try XCTUnwrap(SettingsIndex.item(SpotifyRowStyle.key))
-        XCTAssertEqual(row.page, .appearance)
-        XCTAssertEqual(row.group, "window")
-        XCTAssertEqual(row.within, "window.column")
-        XCTAssertEqual(row.kind, .wide)
-        XCTAssertTrue(SettingsIndex.find("album art").contains { $0.id == SpotifyRowStyle.key })
-        XCTAssertEqual(SettingsIndex.needs(row), "Only with titles in the sidebar")
-
-        let prefs = Preferences()
-        XCTAssertEqual(prefs.spotifyRowStyle, .thin, "Thin until chosen")
-        XCTAssertNil(Store.settings.object(forKey: SpotifyRowStyle.key), "Nothing written just by reading it")
-        prefs.sidebar = true
-        prefs.sideIcons = false
-        prefs.showsSpotifyPlayer = false
-        XCTAssertFalse(SettingsIndex.applies(row, prefs))
-        XCTAssertEqual(SettingsIndex.needs(row, prefs), "Turn on Spotify in the sidebar")
-        prefs.showsSpotifyPlayer = true
-        XCTAssertTrue(SettingsIndex.applies(row, prefs))
-        prefs.sidebar = false
-        XCTAssertFalse(SettingsIndex.applies(row, prefs))
-        XCTAssertEqual(SettingsIndex.needs(row, prefs), "Only with titles in the sidebar")
-        prefs.sidebar = true
-        let thin = SpotifyRow.height(prefs: prefs)
-        XCTAssertEqual(thin, prefs.sideRow)
-        prefs.spotifyRowStyle = .artwork
-        XCTAssertGreaterThan(SpotifyRow.height(prefs: prefs), thin)
-        XCTAssertEqual(Preferences().spotifyRowStyle, .artwork)
-        XCTAssertEqual(Store.settings.string(forKey: SpotifyRowStyle.key), "artwork")
     }
 
     func testSettingIsOffByDefaultFindableAndOnlyWithSidebarTitles() throws {
@@ -433,7 +381,7 @@ final class SpotifyTests: XCTestCase {
         XCTAssertNil(Store.settings.object(forKey: key), "Nothing written just by reading it")
         prefs.sidebar = false
         XCTAssertFalse(SettingsIndex.applies(row, prefs))
-        XCTAssertEqual(SettingsIndex.needs(row), "Only with titles in the sidebar")
+        XCTAssertEqual(SettingsIndex.needs(row), "Only with tabs at the side, with their titles")
         prefs.sidebar = true
         prefs.sideIcons = false
         XCTAssertTrue(SettingsIndex.applies(row, prefs))

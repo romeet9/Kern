@@ -9,7 +9,7 @@ import AppKit
 // closes a tab. The one thing a script can change is the profile in front
 // (idea 465): `set current profile to profile "Work"` does what File ›
 // Profile › Work does. There is no URL for it: a web page can open a URL.
-// And, with Settings › Developer › Let scripts change a tab's address on, a
+// And, with Settings › About › Developer › Scripts can change a tab’s address on, a
 // tab's URL (#2668), for focus apps that send a site's tab elsewhere and
 // back: an http or https address, or about:blank, in a tab of a browser
 // window. Never a small window's page, never a private tab or window.
@@ -188,7 +188,7 @@ enum Scripting {
         guard let window, LittleWindow.owning(window) == nil, let browser = Browsers.browser(for: window)
         else { return "Only a browser window's tabs can be sent somewhere." }
         guard browser.prefs.scriptsSetAddress
-        else { return "Turn on Settings › Developer › Let scripts change a tab's address first." }
+        else { return "Turn on Settings › About › Developer › Scripts can change a tab’s address first." }
         guard !browser.privateWindow, !tab.shy, shown(in: window).contains(where: { $0 === tab })
         else { return "Can't get that tab." }
         guard address(text) != nil else { return "Only an http or https address, or about:blank." }

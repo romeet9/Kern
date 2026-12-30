@@ -2,7 +2,7 @@
 """Tabs out of sight that keep changing their title, address and icon.
 
 Build first (`./build.sh`), then `python3 Tests/busy_tabs.py [N] [--rounds R]
-[--seconds S] [--strip]`; PERF_APP=/path/Search.app times another build.
+[--seconds S] [--strip]`; PERF_APP=/path/Kern.app times another build.
 
 A hidden probe with N tabs (40), three of them open behind the one in front.
 A local server pushes ten changes a second to those three, over one stream

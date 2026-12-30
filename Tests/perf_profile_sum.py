@@ -52,7 +52,7 @@ def main():
             name = f.get("name") or f.get("addr")
             binary = resolve(f.find("binary"))
             bname = binary.get("name") if binary is not None else ""
-            if (not f.get("name") or name.startswith("0x")) and bname == "Search" and binary is not None:
+            if (not f.get("name") or name.startswith("0x")) and bname == "Kern" and binary is not None:
                 unnamed[f.get("addr")] = binary.get("load-addr")
             frames.append((name, bname))
         if "Main Thread" not in tfmt and "main" not in tfmt.lower():

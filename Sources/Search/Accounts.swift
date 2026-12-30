@@ -1,7 +1,8 @@
 import SwiftUI
 
 private extension EnvironmentValues {
-    @Entry var onAccountGlass = false
+    private struct EntryKey_onAccountGlass: EnvironmentKey { static var defaultValue: Bool { false } }
+    var onAccountGlass: Bool { get { self[EntryKey_onAccountGlass.self] } set { self[EntryKey_onAccountGlass.self] = newValue } }
 }
 
 /// The accounts kept for a site, hanging from the sign-in box the caret is
@@ -209,8 +210,8 @@ struct AccountList: View {
     }
 
     private var footer: String {
-        if !asked.cards.isEmpty { return "Saved in Search · Touch ID to fill" }
-        if contactsOnly { return asked.contacts.allSatisfy { $0.id.hasPrefix("saved-") } ? "Saved in Search" : "From your card in Contacts" }
+        if !asked.cards.isEmpty { return "Saved in Kern · Touch ID to fill" }
+        if contactsOnly { return asked.contacts.allSatisfy { $0.id.hasPrefix("saved-") } ? "Saved in Kern" : "From your card in Contacts" }
         if asked.logins.isEmpty && asked.apple.isEmpty && asked.codes.isEmpty && !asked.appleConnect { return "Passkeys on this Mac" }
         if asked.logins.isEmpty { return "From Apple Passwords" }
         return asked.apple.isEmpty ? "From your keychain" : "From your keychain and Apple Passwords"

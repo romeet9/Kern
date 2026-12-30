@@ -839,13 +839,13 @@ struct Mark: View {
         Group {
             if let icon, icon.isTemplate {
                 // One of Search's own pages (InternalPages.swift): its symbol,
-                // in the row's ink, light or dark.
+                // in the accent colour and as large as a site's icon, as
+                // the Mac draws a sidebar's symbols.
                 Image(nsImage: icon)
                     .renderingMode(.template)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .foregroundStyle(Palette.ink.opacity(0.75))
-                    .padding(size * 0.06)
+                    .foregroundStyle(Color.accentColor)
                     .frame(width: size, height: size)
             } else if let icon {
                 Image(nsImage: icon)

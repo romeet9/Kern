@@ -70,7 +70,6 @@ final class SettingsScrollKeptTests: XCTestCase {
         let other = UUID()
         for id in [settings.id, other] {
             browser.settingsQueries[id] = "find"
-            browser.settingsAdvanced[id] = [.privacy]
             for page in [SettingsPanel.Page.privacy, .tabs] {
                 browser.settingsScrolls[SettingsPanel.scrollKey(tab: id, page: page)] = 100
             }
@@ -79,7 +78,6 @@ final class SettingsScrollKeptTests: XCTestCase {
         XCTAssertEqual(browser.settingsQueries[settings.id], "find")
         browser.close(settings)
         XCTAssertEqual(browser.settingsQueries, [other: "find"])
-        XCTAssertEqual(browser.settingsAdvanced, [other: [.privacy]])
         XCTAssertEqual(browser.settingsScrolls, [
             SettingsPanel.scrollKey(tab: other, page: .privacy): 100,
             SettingsPanel.scrollKey(tab: other, page: .tabs): 100
@@ -112,16 +110,16 @@ final class SettingsScrollKeptTests: XCTestCase {
         }
         func settle() async throws { try await Task.sleep(for: .milliseconds(700)) }
 
-        let settings = browser.show(InternalPage(.settings, SettingsPanel.Page.privacy.rawValue))
+        let settings = browser.show(InternalPage(.settings, SettingsPanel.Page.shortcuts.rawValue))
         try await settle()
         let scroll = try XCTUnwrap(sectionScroll(in: try XCTUnwrap(window.contentView)))
         let reach = (scroll.documentView?.frame.height ?? 0) - scroll.contentView.bounds.height
-        XCTAssertGreaterThan(reach, 200, "Privacy should be taller than the window")
+        XCTAssertGreaterThan(reach, 200, "Keyboard Shortcuts should be taller than the window")
         let down = min(reach, 600) - 20
         scroll.contentView.scroll(to: NSPoint(x: 0, y: down))
         scroll.reflectScrolledClipView(scroll.contentView)
         try await Task.sleep(for: .milliseconds(100))
-        let key = SettingsPanel.scrollKey(tab: settings.id, page: .privacy)
+        let key = SettingsPanel.scrollKey(tab: settings.id, page: .shortcuts)
         XCTAssertEqual(browser.settingsScrolls[key] ?? -1, down, accuracy: 1)
 
         browser.select(page)

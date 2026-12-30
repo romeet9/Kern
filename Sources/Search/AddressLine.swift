@@ -31,7 +31,7 @@ enum AddressWidth: String, CaseIterable, Identifiable {
 
     var width: CGFloat {
         switch self {
-        case .small: return 220
+        case .small: return 190
         case .medium: return 340
         }
     }
@@ -127,22 +127,25 @@ struct AddressLine: View {
     /// that says whose site it is.
     struct Whole: View {
         let shown: String
+        /// Leave out https://, as Safari does: http:// is still said.
+        var quiet = false
 
         var body: some View {
             let marked = shown.hasPrefix("\u{200E}")
             let direction = marked ? "\u{200E}" : ""
             if let parts = AddressLine.addressParts(marked ? String(shown.dropFirst()) : shown) {
+                let scheme = quiet && parts.scheme == "https://" ? "" : parts.scheme
                 ViewThatFits(in: .horizontal) {
-                    Text(verbatim: shown).fixedSize(horizontal: true, vertical: false)
+                    Text(verbatim: direction + scheme + parts.authority + parts.rest).fixedSize(horizontal: true, vertical: false)
                     HStack(spacing: 0) {
-                        Text(verbatim: direction + parts.scheme + parts.authority)
+                        Text(verbatim: direction + scheme + parts.authority)
                             .fixedSize(horizontal: true, vertical: false)
                         Text(verbatim: direction + parts.rest)
                             .truncationMode(.tail)
                             .frame(minWidth: 24, idealWidth: 24, maxWidth: .infinity, alignment: .leading)
                     }
                     HStack(spacing: 0) {
-                        Text(verbatim: direction + parts.scheme)
+                        Text(verbatim: direction + scheme)
                             .fixedSize(horizontal: true, vertical: false)
                         Text(verbatim: direction + parts.authority)
                             .truncationMode(.head)
@@ -182,6 +185,8 @@ struct AddressLine: View {
         let cardAtEnd: Bool
         let towardsWindow: Bool
         @Environment(\.greys) private var greys
+        /// Across the top of the window: a capsule of glass.
+        @Environment(\.glassRow) private var glass
         @State private var frame: CGRect = .zero
         @State private var hovered = false
         /// The pill's link just copied: a check for a moment, as Arc's.
@@ -196,6 +201,19 @@ struct AddressLine: View {
         @State private var line = ViewAnchor.Box()
         @State private var options = ViewAnchor.Box()
 
+        /// The capsule at the head of the column of tabs (MacLook).
+        private var column: Bool { !towardsWindow && !glass }
+        /// The magnifying glass, the larger type and the quiet https:// of
+        /// the row above the page, in the column too.
+        private var kit: Bool { glass || column }
+        /// A page sent in the clear. The column shows only the site at rest,
+        /// so the http:// that said so is a mark instead.
+        private var unsafe: Bool { column && tab.isWeb && pageURL?.scheme?.lowercased() == "http" && !local }
+        private var local: Bool {
+            guard let host = pageURL?.host()?.lowercased() else { return false }
+            return host == "localhost" || host.hasSuffix(".localhost") || host == "127.0.0.1" || host == "::1" || host == "[::1]"
+        }
+
         private var pageURL: URL? { tab.page?.url ?? tab.address }
         private var address: String { pageURL?.absoluteString ?? "" }
 
@@ -205,9 +223,13 @@ struct AddressLine: View {
         /// that starts with a right-to-left label otherwise turns the whole
         /// line around, and its labels read in another order.
         private var shown: String {
-            let text = pageURL.map { Address.displayed($0, siteOnly: prefs.siteOnlyAddress && tab.isWeb) } ?? ""
+            let text = pageURL.map { Address.displayed($0, siteOnly: siteOnly && tab.isWeb) } ?? ""
             return text.allSatisfy(\.isASCII) ? text : "\u{200E}" + AddressLine.portAfterHost(text)
         }
+
+        /// Only the site beside the tabs across the top, where there is room
+        /// for no more, and in the column until the pointer is on it.
+        private var siteOnly: Bool { prefs.siteOnlyAddress || (glass && !prefs.sidebar) || (column && !hovered) }
 
         /// Arc's line: only the site, with no field around it at rest.
         private var bare: Bool { prefs.siteOnlyAddress && tab.isWeb && !address.isEmpty }
@@ -230,26 +252,29 @@ struct AddressLine: View {
             }
         }
 
+        /// Short where the line is: beside the tabs across the top.
+        private var prompt: String { column || glass && !prefs.sidebar ? "Search" : "Search or enter address" }
+
         private var words: some View {
             Group {
                 if !bare, AddressLine.addressParts(AddressLine.unmarked(shown)) != nil {
-                    Whole(shown: shown)
+                    Whole(shown: shown, quiet: kit)
                 } else {
-                    Text(address.isEmpty ? "Search or enter address" : shown)
-                        .truncationMode(AddressLine.truncation(siteOnly: bare))
-                        .accessibilityLabel(Text(verbatim: address.isEmpty ? "Search or enter address" : AddressLine.unmarked(shown)))
+                    Text(address.isEmpty ? prompt : shown)
+                        .truncationMode(AddressLine.truncation(siteOnly: bare || (siteOnly && tab.isWeb)))
+                        .accessibilityLabel(Text(verbatim: address.isEmpty ? prompt : AddressLine.unmarked(shown)))
                 }
             }
-                .font(.system(size: bare ? 13 : 12, weight: bare ? .medium : .regular))
-                .foregroundStyle(address.isEmpty ? greys.faint : bare || prefs.highContrastText ? Palette.ink : greys.muted)
+                .font(.system(size: bare || kit ? 13 : 12, weight: !column && (bare || glass) ? .medium : .regular))
+                .foregroundStyle(address.isEmpty ? (kit ? greys.muted : greys.faint) : bare || kit || prefs.highContrastText ? Palette.ink : greys.muted)
                 .lineLimit(1)
                 // Where it is drawn, for the bench (`columnscroll`). Test runs only.
                 .background {
                     if Store.testing {
                         Color.clear
                             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { label in
-                                let wants = NSAttributedString(string: address.isEmpty ? "Search or enter address" : shown,
-                                                               attributes: [.font: NSFont.systemFont(ofSize: bare ? 13 : 12, weight: bare ? .medium : .regular)]).size().width
+                                let wants = NSAttributedString(string: address.isEmpty ? prompt : shown,
+                                                               attributes: [.font: NSFont.systemFont(ofSize: bare || kit ? 13 : 12, weight: !column && (bare || glass) ? .medium : .regular)]).size().width
                                 AddressLine.drawn = (label, wants)
                             }
                     }
@@ -273,9 +298,20 @@ struct AddressLine: View {
         private var editing: Bool { browser.editingInline && browser.activeID == tab.id }
 
         var body: some View {
-            HStack(spacing: 6) {
+            HStack(spacing: column && kit ? MacLook.iconGap(prefs) : column ? 8 : 6) {
+                if kit {
+                    Image(systemName: unsafe && !editing ? "lock.slash" : "magnifyingglass")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(greys.muted)
+                        // In the column, over the tabs' icons.
+                        .frame(width: column ? MacLook.icon(prefs) : nil)
+                        .help(unsafe && !editing ? "This page isn't encrypted" : "")
+                        .accessibilityLabel(Text("Not secure"))
+                        .accessibilityHidden(!unsafe || editing)
+                }
                 if editing {
-                    AddressField(browser: browser, size: 12)
+                    AddressField(browser: browser, size: kit ? 13 : 12)
+                    if column { ClearTyped(browser: browser, typing: browser.typing) }
                 } else if pill {
                     label
                     Spacer(minLength: 0)
@@ -289,7 +325,7 @@ struct AddressLine: View {
                     // Show only the site, as Arc with Show Full URLs off: the
                     // site centred, a link before it that copies the whole
                     // address. A click on the line still edits the full one.
-                    if prefs.siteOnlyAddress {
+                    if prefs.siteOnlyAddress, !column {
                         // Centred on the window, not between the buttons, as
                         // Arc's: in full screen, right under the notch. A
                         // split page's own line, on its page.
@@ -313,8 +349,8 @@ struct AddressLine: View {
                 }
             }
             .font(.system(size: 12))
-            .padding(.leading, 10)
-            .padding(.trailing, editing || !tab.isWeb ? 10 : 4)
+            .padding(.leading, kit && !column ? 12 : 10)
+            .padding(.trailing, editing || !tab.isWeb ? 10 : kit ? 8 : 4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: height)
             // With Show only the site, Arc's bare line: the site on the
@@ -322,9 +358,11 @@ struct AddressLine: View {
             // and while it's typed in.
             // Arc's pill keeps a ground of its own at rest, a shade more
             // under the pointer.
-            .background(pill && !editing ? greys.hover.opacity(hovered ? 1 : 0.6)
+            .background(kit ? Color.clear : pill && !editing ? greys.hover.opacity(hovered ? 1 : 0.6)
                          : bare && !editing && !hovered ? .clear : greys.hover,
                         in: RoundedRectangle(cornerRadius: pill ? 10 : 9, style: .continuous))
+            .modifier(GlassField(on: glass, editing: editing))
+            .modifier(ColumnField(on: column, editing: editing, hovered: hovered))
             .animation(.easeOut(duration: 0.15), value: hovered)
             .animation(.easeOut(duration: 0.15), value: copied)
             .onHover { hovered = $0 }
@@ -347,6 +385,7 @@ struct AddressLine: View {
             .overlay(alignment: .topLeading) {
                 if editing {
                     Omnibox(browser: browser, over: false, listOnly: frame.width)
+                        .environment(\.glassRow, false)
                         .offset(y: height + 4)
                 }
             }
@@ -386,7 +425,7 @@ struct AddressLine: View {
 
         /// The site card's button (#1240).
         private var siteCard: some View {
-            button("slider.horizontal.3", help: "Site Settings") {
+            button(column ? "switch.2" : "slider.horizontal.3", help: "Site Settings") {
                 guard let under = line.view, let from = options.view else { return }
                 SiteCardPanel.toggle(for: tab, in: browser, under: under, button: from, trailing: cardAtEnd)
             }
@@ -415,6 +454,64 @@ struct AddressLine: View {
             }
             .buttonStyle(.plain)
             .help(help)
+        }
+    }
+}
+
+/// The address as a capsule of glass, ringed in blue while it is typed in.
+private struct GlassField: ViewModifier {
+    let on: Bool
+    let editing: Bool
+
+    func body(content: Content) -> some View {
+        if on {
+            content
+                .modifier(GlassShape(shape: Capsule()))
+                .overlay { if editing { Capsule().strokeBorder(Palette.accent, lineWidth: 2).allowsHitTesting(false) } }
+        } else {
+            content
+        }
+    }
+}
+
+/// The address at the head of the column: a plain capsule on the column's own
+/// ground, darker under the pointer, ringed in blue while it is typed in.
+private struct ColumnField: ViewModifier {
+    let on: Bool
+    let editing: Bool
+    let hovered: Bool
+    @Environment(\.greys) private var greys
+
+    func body(content: Content) -> some View {
+        if on {
+            content
+                .background(editing ? Palette.raised : hovered ? greys.wash : greys.hover, in: Capsule())
+                .overlay {
+                    Capsule().strokeBorder(editing ? Palette.accent : Palette.edge, lineWidth: editing ? 2 : 1).allowsHitTesting(false)
+                }
+        } else {
+            content
+        }
+    }
+}
+
+/// Empties the field while something is typed in it.
+private struct ClearTyped: View {
+    let browser: Browser
+    @ObservedObject var typing: FieldState
+
+    var body: some View {
+        if !typing.typed.isEmpty {
+            Button { browser.typed = "" } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Palette.muted)
+                    .frame(width: 20, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Clear")
+            .accessibilityLabel(Text("Clear"))
         }
     }
 }

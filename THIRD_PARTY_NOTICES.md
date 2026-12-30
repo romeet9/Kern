@@ -1,6 +1,7 @@
 # Third-party notices
 
-Search is MIT licensed (see [LICENSE](LICENSE)). Parts of the optional
+Kern, a fork of [Search](https://github.com/driceroland/Search) © 2026 Office Commun, is MIT
+licensed (see [LICENSE](LICENSE)). Parts of the optional
 developer tools packages, which Search downloads only when asked (Settings ›
 About › Developer), are adapted from the projects below, under their own
 licenses. Each package carries this file in its bundle

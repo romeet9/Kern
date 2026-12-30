@@ -164,12 +164,12 @@ struct ExtensionProxyRules: @unchecked Sendable {
             let named = ["singleProxy", "proxyForHttp", "proxyForHttps", "fallbackProxy"].filter { rules[$0] != nil }
             let single = server("singleProxy"), http = server("proxyForHttp"), https = server("proxyForHttps"), fallback = server("fallbackProxy")
             if named.isEmpty || [single, http, https, fallback].allSatisfy({ $0 == nil }) {
-                throw Refused(why: "Search can use an HTTP or SOCKS5 proxy, and none was given.")
+                throw Refused(why: "Kern can use an HTTP or SOCKS5 proxy, and none was given.")
             }
             // Any one named that can't be followed is refused too, rather
             // than its connections quietly taking another way out.
             if let bad = named.first(where: { server($0) == nil }) {
-                throw Refused(why: "Search can't use the proxy given for \(bad): an HTTP or SOCKS5 server with a port from 1 to 65535.")
+                throw Refused(why: "Kern can't use the proxy given for \(bad): an HTTP or SOCKS5 server with a port from 1 to 65535.")
             }
             let bypass = (rules["bypassList"] as? [Any] ?? []).compactMap { $0 as? String }
             return ExtensionProxyRules(kind: .fixed(single: single, http: http, https: https, fallback: fallback, bypass: bypass), mandatory: false)
@@ -185,7 +185,7 @@ struct ExtensionProxyRules: @unchecked Sendable {
                 }
             }
             guard let script = data, !script.isEmpty else {
-                throw Refused(why: "Search runs a PAC script given as pacScript.data; one at a web address isn't fetched.")
+                throw Refused(why: "Kern runs a PAC script given as pacScript.data; one at a web address isn't fetched.")
             }
             guard script.utf8.count <= PACScript.largest else { throw Refused(why: PACScript.tooBig) }
             return ExtensionProxyRules(kind: .pac(PACScript(script)), mandatory: pac["mandatory"] as? Bool ?? false)
@@ -568,7 +568,7 @@ final class ExtensionProxyRelay: @unchecked Sendable {
         }
         // The sign-in comes first: a stranger hears 407 whatever it sent.
         guard let inPrivate = signedIn(headData) else {
-            await refuse(client, "407 Proxy Authentication Required", also: "Proxy-Authenticate: Basic realm=\"Search\"\r\n")
+            await refuse(client, "407 Proxy Authentication Required", also: "Proxy-Authenticate: Basic realm=\"Kern\"\r\n")
             return
         }
         // A private tab's store is only given the relay when the extension

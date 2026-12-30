@@ -143,7 +143,7 @@ private struct AgentStatusFace: View {
         }
         .padding(.leading, 10)
         .padding(.trailing, 6)
-        .frame(height: AgentStatus.cardHeight(row: prefs.sideRow, auto: session.auto))
+        .frame(height: AgentStatus.cardHeight(row: prefs.sideLine, auto: session.auto))
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -276,7 +276,7 @@ struct StopAgentMenuItem: View {
 enum AgentWords {
     @MainActor
     static func line(_ session: AgentSession) -> String {
-        session.busy ? "\(session.displayName) is using Search" : "\(session.displayName), idle"
+        session.busy ? "\(session.displayName) is using Kern" : "\(session.displayName), idle"
     }
 
     /// Said for a few seconds once let in without asking.
@@ -304,7 +304,7 @@ struct AgentQuestion: View {
                     .foregroundStyle(Palette.muted)
                     .padding(.top, 2)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("“\(session.client)” wants to use Search")
+                    Text("“\(session.client)” wants to use Kern")
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(Palette.ink)
                     Text(detail)
@@ -400,7 +400,7 @@ struct AgentQuestion: View {
         let place = askedFor.map { "It asked to work in \($0). " }
             ?? "It didn't say where to work, so it works in this window's space and profile. "
         return from + place + "It works in tabs of its own while you watch, until you press Stop. "
-            + "It never sees passwords, card numbers, private tabs or Settings."
+            + "Its pictures show all that is on the page. It never sees private tabs or Settings."
     }
 }
 

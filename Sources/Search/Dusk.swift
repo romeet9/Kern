@@ -173,9 +173,16 @@ final class Dusk: ObservableObject {
     /// page to find out, so a dark page, or one already dark by itself, gets
     /// no script, observer or sheet at all. Nil when there is no picture to
     /// be had.
+    ///
+    /// A page on the glass is clear in the picture where it paints nothing.
+    /// That is dark only if the page reads on the glass (ClearPages): for
+    /// any other it is the white paper it counts on. Taken for black, every
+    /// light site with no ground of its own measured dark, and was left with
+    /// black writing on dark glass.
     static func look(at web: WKWebView, _ answer: @escaping (Bool?) -> Void) {
         let config = WKSnapshotConfiguration()
         config.snapshotWidth = 48
+        let paper = !ClearPages.readsOnGlass(web)
         web.takeSnapshot(with: config) { image, _ in
             guard let cg = image?.cgImage(forProposedRect: nil, context: nil, hints: nil),
                   let srgb = CGColorSpace(name: CGColorSpace.sRGB) else { return answer(nil) }
@@ -185,7 +192,12 @@ final class Dusk: ObservableObject {
                 guard let context = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8,
                                               bytesPerRow: w * 4, space: srgb,
                                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
-                context.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+                let whole = CGRect(x: 0, y: 0, width: w, height: h)
+                if paper {
+                    context.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+                    context.fill(whole)
+                }
+                context.draw(cg, in: whole)
                 return true
             }
             guard drawn, w * h > 0 else { return answer(nil) }
@@ -203,8 +215,7 @@ final class Dusk: ObservableObject {
     }
 
     private static func page(_ config: String) -> String {
-        let engine = ClearPages.on ? whole.replacingOccurrences(of: DuskColours.glassSlot, with: "true") : whole
-        return "(\(engine))(\(config));"
+        "(\(whole))(\(config));"
     }
 
     /// The page script with the colour engine in its place (see DuskColours.swift).
@@ -483,7 +494,13 @@ final class Dusk: ObservableObject {
       // before a single mark is written: a mark changes the page's style,
       // and reading after it means working the layout out again, once per
       // picture on a page with hundreds.
+      // Never a frame: what it shows can't be seen from here, and sites lay
+      // clear ones over the whole page. LinkedIn's feed under one had its
+      // first 300 pieces taken for writing on a picture, and left as they
+      // were: white cards and black writing on a dark page.
+      var windows = { IFRAME: 1, EMBED: 1, OBJECT: 1 };
       var over = function (pic, writes) {
+        if (windows[pic.tagName]) return;
         var r = pic.getBoundingClientRect(), area = r.width * r.height;
         if (area < big) return;
         // Near the picture: the few boxes around it no more than three
@@ -563,6 +580,9 @@ final class Dusk: ObservableObject {
       var passes = 0, spent = 0, scanned = false, scannedFor = null;
       var everything = function () {
         var t = performance.now();
+        // Marked afresh: what lay over a picture while the page was still
+        // coming in may not any more.
+        if (!filtering) doc.querySelectorAll('[' + OVER + ']').forEach(function (el) { el.removeAttribute(OVER); });
         scan(doc.body);
         settle();
         spent += performance.now() - t;
@@ -629,7 +649,8 @@ final class Dusk: ObservableObject {
         if (shown) everything();
         // Under the filter, once more for what came late; in the colours,
         // what comes late is taken as it comes (see gather).
-        setTimeout(function () { if (shown && filtering) everything(); }, 2000);
+        // But where it lies is looked at again once it has settled.
+        setTimeout(function () { if (shown) everything(); }, 2000);
         watchKept();
       });
 
@@ -732,6 +753,8 @@ final class Dusk: ObservableObject {
           if (shown) everything();
           soon();
         },
+        // Whether the page shows darkened now (see ClearPages).
+        dark: function () { return shown; },
         // A private tab's ⇧⌘D: this page only, kept nowhere.
         force: function (on) { config.host = host; config.choice = on; apply(); },
         state: function () {
@@ -770,6 +793,8 @@ final class DuskRelay: NSObject, WKScriptMessageHandler {
                 DuskRelay.tell(frame, tab.dusked, in: web) { gone in if gone { tab.duskFrames.removeAll { $0 === frame } } }
                 return
             }
+            // Whether it reads on the glass (ClearPages), and nothing else.
+            if let reads = said["glass"] as? Bool { return ClearPages.heard(reads, from: web) }
             let on = said["on"] as? Bool ?? false
             let dark = said["dark"] as? Bool ?? false
             if said["known"] as? Bool == true {
@@ -785,8 +810,11 @@ final class DuskRelay: NSObject, WKScriptMessageHandler {
                     DuskRelay.tell(frame, on, in: web) { gone in if gone { tab.duskFrames.removeAll { $0 === frame } } }
                 }
             }
-            // On the glass the shade under the page stays clear (ClearPages).
-            web.underPageBackgroundColor = ClearPages.on ? .clear : (on ? Dusk.underPage : nil)
+            // Darkened, it keeps its paper on the glass too, at once; let go,
+            // it is asked again (ClearPages).
+            ClearPages.darkened(web, on)
+            web.underPageBackgroundColor = ClearPages.clears(web) ? .clear : (on ? Dusk.underPage : nil)
+            ClearPages.ask(web)
         }
     }
 

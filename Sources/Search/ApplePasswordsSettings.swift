@@ -22,7 +22,7 @@ struct ApplePasswordsCard: View {
             } else {
                 Card {
                     Line("Passwords from Apple's Passwords app",
-                         "Accounts and verification codes appear when Fill in sign-ins is on. Unofficial. Search talks to the helper Apple made for its Chrome extension, as that extension. Never in private tabs.") {
+                         "Accounts and verification codes appear when Fill in sign-ins is on. Unofficial. Kern talks to the helper Apple made for its Chrome extension, as that extension. Never in private tabs.") {
                         Switch(on: $prefs.applePasswords)
                     }
                     if prefs.applePasswords {
@@ -44,9 +44,9 @@ struct ApplePasswordsCard: View {
             // One row for both, its button kept and only greyed while
             // starting: a start that fails at once leaves it as it was (idea 781).
             if apple.refused {
-                Line(apple.trouble ?? "Not connected", "macOS stops Apple's helper the moment Search starts it. The iCloud Passwords extension needs that helper too.") { EmptyView() }
+                Line(apple.trouble ?? "Not connected", "macOS stops Apple's helper the moment Kern starts it. The iCloud Passwords extension needs that helper too.") { EmptyView() }
             } else {
-                let timing = prefs.appleStaysConnected ? "Once, and again after a restart of your Mac" : "Once per launch of Search"
+                let timing = prefs.appleStaysConnected ? "Once, and again after a restart of your Mac" : "Once per launch of Kern"
                 let suggestions = prefs.fillsPasswords
                     ? "You can also connect under a sign-in box when you first need an account."
                     : Self.fillPrompt
@@ -85,8 +85,8 @@ struct ApplePasswordsCard: View {
     static func connectedDetail(kept: Bool, fromNextConnect: Bool = false, fillsPasswords: Bool) -> String {
         let duration = kept ? "Until you disconnect or restart your Mac"
             : fromNextConnect
-            ? "Until Search quits: this connection was made before Stay connected was on. Connect again once, with a new code, to stay connected after Search quits"
-            : "Until Search quits"
+            ? "Until Kern quits: this connection was made before Stay connected was on. Connect again once, with a new code, to stay connected after Kern quits"
+            : "Until Kern quits"
         let suggestions = fillsPasswords
             ? "Accounts show under sign-in boxes, marked Apple Passwords. macOS may ask for Touch ID before filling."
             : fillPrompt
@@ -183,7 +183,7 @@ struct ApplePairingCard: View {
     private var detail: String {
         switch apple.state {
         case .starting: return "Your Mac shows a six-digit code in a moment"
-        case .code, .checking: return "Six digits, from the Passwords window. Once per launch of Search."
+        case .code, .checking: return "Six digits, from the Passwords window. Once per launch of Kern."
         default: return "Apple Passwords"
         }
     }

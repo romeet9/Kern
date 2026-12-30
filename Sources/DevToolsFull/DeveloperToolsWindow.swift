@@ -51,7 +51,7 @@ final class DeveloperToolsWindow: NSObject, NSWindowDelegate {
         window.contentView = host
         window.delegate = self
         window.center()
-        window.setFrameAutosaveName("Search Developer Tools")
+        window.setFrameAutosaveName("Kern Developer Tools")
         window.tabbingMode = .disallowed
         self.window = window
         return window

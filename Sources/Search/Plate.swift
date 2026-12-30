@@ -44,9 +44,9 @@ struct Plate<Content: View, Foot: View>: View {
             let column = OwnPageMetrics.listWidth(card: width, in: geometry.size.width)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.system(size: 20, weight: .bold))
                     .foregroundStyle(Palette.ink)
-                    .padding(.top, 44)
+                    .padding(.top, 24)
                     .padding(.bottom, 20)
 
                 content()
@@ -69,7 +69,7 @@ struct Plate<Content: View, Foot: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 Text(title)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(Palette.ink)
                 Spacer(minLength: 0)
                 Door(icon: "xmark", help: "Done   esc", act: close)
@@ -126,17 +126,17 @@ struct Card<Content: View>: View {
     }
 
     var body: some View {
-        let edge = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        let edge = RoundedRectangle(cornerRadius: MacLook.box, style: .continuous)
         let card = VStack(spacing: 0) { content() }
-            .background(Palette.ground, in: edge)
+            .background(Palette.box, in: edge)
         if clips {
             card
                 .clipShape(edge)
-                .overlay(edge.strokeBorder(Palette.hairline, lineWidth: 1))
+                .overlay(edge.strokeBorder(Palette.boxEdge, lineWidth: 1))
         } else {
             // A row on its way to another card has to draw over the gap
             // between them, where the card's own rounded edge would cut it.
-            card.overlay(edge.strokeBorder(Palette.hairline, lineWidth: 1))
+            card.overlay(edge.strokeBorder(Palette.boxEdge, lineWidth: 1))
         }
     }
 }
@@ -147,7 +147,7 @@ struct Rule: View {
     var inset: CGFloat? = nil
     @Environment(\.ruleInset) private var standard
     var body: some View {
-        Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, inset ?? standard)
+        Rectangle().fill(Palette.boxEdge).frame(height: 1).padding(.leading, inset ?? standard)
     }
 }
 
@@ -171,6 +171,7 @@ struct Line<Control: View>: View {
     let title: String
     let detail: String?
     @ViewBuilder let control: () -> Control
+    @Environment(\.settingsLook) private var settings
 
     init(_ title: String, _ detail: String? = nil, @ViewBuilder control: @escaping () -> Control) {
         self.title = title
@@ -180,13 +181,13 @@ struct Line<Control: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: settings ? 2 : 3) {
                 Text(title)
-                    .font(.system(size: 13))
+                    .font(.system(size: 13, weight: settings ? .medium : .regular))
                     .foregroundStyle(Palette.ink)
                 if let detail {
                     Text(detail)
-                        .font(.system(size: 11.5))
+                        .font(.system(size: settings ? 12 : 11.5))
                         .foregroundStyle(Palette.muted)
                         .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
@@ -206,9 +207,9 @@ struct Caption: View {
     init(_ text: String) { self.text = text }
     var body: some View {
         Text(text)
-            .font(.system(size: 11.5, weight: .medium))
+            .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(Palette.muted)
-            .padding(.leading, 2)
+            .padding(.leading, 4)
     }
 }
 
@@ -243,8 +244,9 @@ struct Hunt: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Palette.wash, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .frame(height: 30)
+        .background(Palette.raised, in: Capsule())
+        .overlay(Capsule().strokeBorder(Palette.edge, lineWidth: 1))
     }
 }
 
@@ -311,13 +313,13 @@ struct Quick: View {
             // On one line, whatever room is left: in the narrow downloads
             // card, Resume, Retry and Remove broke in the middle of a word.
             Text(title)
-                .font(.system(size: 11.5))
+                .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(tint)
                 .lineLimit(1)
                 .fixedSize()
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Palette.wash, in: Capsule())
+                .padding(.horizontal, 10)
+                .frame(height: 24)
+                .background(Palette.button, in: Capsule())
         }
         .buttonStyle(.plain)
     }

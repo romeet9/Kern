@@ -20,7 +20,7 @@ final class SettingsIndexTests: XCTestCase {
                            "passwords.apple", "passwords.apple.keep", "passwords.messages", "passwords.apple.save", "window.glass", "layout.cards", "markdown.local",
                            "tabs.closeGroupedTabs", "tabs.copySelectedAddresses", "tabs.groupColourBelow", "find.center",
                            "float.style", YouTubePiPSkip.key, "tabs.keepAwakeRing", "links.peek.mission", "sidebar.liveReflow",
-                           "tabs.closeAfterApp", "sidebar.expandPlayers"]
+                           "tabs.closeAfterApp"]
 
     private func fresh(_ body: () -> Void) {
         let saved = touched.map { ($0, Store.settings.object(forKey: $0)) }
@@ -107,27 +107,6 @@ final class SettingsIndexTests: XCTestCase {
             XCTAssertTrue(Preferences().showsGroupColourBelowTabs)
             prefs.showsGroupColourBelowTabs = false
             XCTAssertFalse(Preferences().showsGroupColourBelowTabs)
-        }
-    }
-
-    func testExpandPlayerIsOptInAndWithinTheColumn() throws {
-        let key = "sidebar.expandPlayers"
-        let row = try XCTUnwrap(SettingsIndex.item(key))
-        XCTAssertEqual(row.within, "window.column")
-        XCTAssertEqual(row.group, "window")
-        XCTAssertTrue(row.advanced)
-        XCTAssertFalse(row.findOnly)
-        for query in ["expand player", "seek", "volume"] {
-            XCTAssertTrue(SettingsIndex.find(query).contains { $0.id == key }, query)
-        }
-        fresh {
-            let prefs = Preferences()
-            XCTAssertFalse(prefs.expandPlayers)
-            XCTAssertNil(Store.settings.object(forKey: key))
-            prefs.expandPlayers = true
-            XCTAssertTrue(Preferences().expandPlayers)
-            prefs.expandPlayers = false
-            XCTAssertFalse(Preferences().expandPlayers)
         }
     }
 
@@ -268,8 +247,10 @@ final class SettingsIndexTests: XCTestCase {
     }
 
     func testOldSectionNames() {
-        XCTAssertEqual(SettingsPanel.Page.named("shortcuts"), .keyboard)
-        XCTAssertEqual(SettingsPanel.Page.named("downloads"), .general)
+        XCTAssertEqual(SettingsPanel.Page.named("shortcuts"), .shortcuts)
+        XCTAssertEqual(SettingsPanel.Page.named("downloads"), .downloads)
+        XCTAssertEqual(SettingsPanel.Page.named("themes"), .home)
+        XCTAssertEqual(SettingsPanel.Page.named("browsing"), .websites)
         XCTAssertEqual(SettingsPanel.Page.named("profiles"), .spaces)
         XCTAssertEqual(SettingsPanel.Page.named("privacy"), .privacy)
         XCTAssertEqual(SettingsPanel.Page.named("sign-ins"), .signIns)
@@ -349,7 +330,7 @@ final class SettingsIndexTests: XCTestCase {
             XCTAssertEqual(row.within, "window.glass")
             prefs.glass = false
             XCTAssertFalse(SettingsIndex.applies(row, prefs))
-            XCTAssertEqual(SettingsIndex.needs(row, prefs), "Only with Glass on, in Appearance › Window")
+            XCTAssertEqual(SettingsIndex.needs(row, prefs), "Turn on Glass window in Appearance › Glass")
             prefs.glass = true
             for spaces in [true, false] {
                 prefs.usesSpaces = spaces
@@ -371,14 +352,13 @@ final class SettingsIndexTests: XCTestCase {
                 prefs.glass = false
                 prefs.usesSpaces = true
                 XCTAssertFalse(SettingsIndex.applies(row, prefs))
-                XCTAssertEqual(SettingsIndex.needs(row, prefs), "Only with Glass on, in Appearance › Window")
+                XCTAssertEqual(SettingsIndex.needs(row, prefs), "Turn on Glass window in Appearance › Glass")
                 prefs.usesSpaces = false
                 XCTAssertFalse(SettingsIndex.applies(row, prefs))
-                XCTAssertEqual(SettingsIndex.needs(row, prefs), "Only with Glass on, in Appearance › Window")
+                XCTAssertEqual(SettingsIndex.needs(row, prefs), "Turn on Glass window in Appearance › Glass")
                 prefs.glass = true
                 prefs.usesSpaces = true
-                XCTAssertFalse(SettingsIndex.applies(row, prefs))
-                XCTAssertEqual(SettingsIndex.needs(row, prefs), "With spaces on, in the space's menu › Colour…")
+                XCTAssertTrue(SettingsIndex.applies(row, prefs), "in Settings with spaces on too")
                 prefs.usesSpaces = false
                 XCTAssertTrue(SettingsIndex.applies(row, prefs))
             }
@@ -392,7 +372,7 @@ final class SettingsIndexTests: XCTestCase {
             prefs.sidebar = true
             prefs.cards = false
             XCTAssertFalse(SettingsIndex.applies(row, prefs))
-            XCTAssertEqual(SettingsIndex.needs(row, prefs), "Only with the tabs down a side and The page as a card on")
+            XCTAssertEqual(SettingsIndex.needs(row, prefs), "Only with tabs at the side and the page as a card")
             prefs.cards = true
             XCTAssertTrue(SettingsIndex.applies(row, prefs))
             prefs.sidebar = false
@@ -816,10 +796,10 @@ final class SettingsIndexTests: XCTestCase {
         XCTAssertTrue(SettingsIndex.find("export spaces").contains { $0.id == "general.exportSpaces" })
     }
 
-    /// Home background: Off, Solid colour, Gradient and Image. A wall or the
+    /// Home background: None, Color, Gradient and Picture. A wall or the
     /// stickers left by an earlier build reads as Off, and its line stays.
     func testRetiredHomeThemesReadAsOff() {
-        XCTAssertEqual(HomeTheme.Family.allCases.map(\.title), ["Off", "Solid colour", "Gradient", "Image"])
+        XCTAssertEqual(HomeTheme.Family.allCases.map(\.title), ["None", "Color", "Gradient", "Picture"])
         for name in ["openRoad", "monsoonForest", "stickers"] {
             XCTAssertEqual(HomeTheme.stored(name), .off, name)
         }
@@ -945,11 +925,31 @@ final class SettingsIndexTests: XCTestCase {
         XCTAssertEqual(prefs.downloadPanelFolder(for: scope, defaultFolder: base), base)
     }
 
-    func testLiveReflowIsOffByDefaultFindableAndTurnsOn() {
+    func testClaudeOnTheGlassIsOnByDefaultAndGoesWithTheGlass() {
+        fresh {
+            let key = "window.glass.claude"
+            let prefs = Preferences()
+            XCTAssertTrue(prefs.glassClaude)
+            XCTAssertNil(Store.settings.object(forKey: key), "nothing written for the default")
+            let row = SettingsIndex.item(key)
+            XCTAssertEqual(row?.within, "window.glass")
+            XCTAssertTrue(SettingsIndex.find("claude glass").contains { $0.id == key })
+            prefs.glass = false
+            if let row { XCTAssertFalse(SettingsIndex.applies(row, prefs)) }
+            prefs.glass = true
+            if let row { XCTAssertTrue(SettingsIndex.applies(row, prefs)) }
+            XCTAssertTrue(SettingsIndex.apply(key, false, to: prefs))
+            XCTAssertFalse(prefs.glassClaude)
+            XCTAssertFalse(Preferences().glassClaude, "kept across launches")
+            XCTAssertTrue(prefs.glass, "the window's own glass stays")
+        }
+    }
+
+    func testLiveReflowIsOnByDefaultFindableAndTurnsOff() {
         fresh {
             let key = "sidebar.liveReflow"
             let prefs = Preferences()
-            XCTAssertFalse(prefs.liveReflow)
+            XCTAssertTrue(prefs.liveReflow)
             XCTAssertNil(Store.settings.object(forKey: key), "nothing written for the default")
             let row = SettingsIndex.item(key)
             XCTAssertEqual(row?.within, "window.column")
@@ -959,10 +959,10 @@ final class SettingsIndexTests: XCTestCase {
             if let row { XCTAssertFalse(SettingsIndex.applies(row, prefs)) }
             prefs.sidebar = true
             if let row { XCTAssertTrue(SettingsIndex.applies(row, prefs)) }
-            XCTAssertTrue(SettingsIndex.apply(key, true, to: prefs))
-            XCTAssertTrue(prefs.liveReflow)
-            XCTAssertEqual(SettingsIndex.values(prefs)[key] as? Bool, true)
-            XCTAssertTrue(Preferences().liveReflow, "kept across launches")
+            XCTAssertTrue(SettingsIndex.apply(key, false, to: prefs))
+            XCTAssertFalse(prefs.liveReflow)
+            XCTAssertEqual(SettingsIndex.values(prefs)[key] as? Bool, false)
+            XCTAssertFalse(Preferences().liveReflow, "kept across launches")
         }
     }
 

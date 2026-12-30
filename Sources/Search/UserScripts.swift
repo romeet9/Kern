@@ -389,7 +389,7 @@ final class UserScripts: ObservableObject {
 
     /// Dedicated isolated world for user scripts — completely separate from
     /// `Web.world`, so user scripts never see Search's privileged handlers.
-    static let world = WKContentWorld.world(name: "Search User Scripts")
+    static let world = WKContentWorld.world(name: "Kern User Scripts")
 
     /// Maximum size of a single user script file (1 MiB).
     nonisolated static let sizeLimit = 1_048_576
@@ -550,12 +550,12 @@ struct UserScriptsControl: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Switch(on: $prefs.userScripts)
-                Pill("Open Folder") { scripts.openFolder() }
+                Pill("Open Folder…") { scripts.openFolder() }
                 if prefs.userScripts {
                     Pill("Reload") { scripts.reload() }
                 }
-                Spacer(minLength: 0)
+                Spacer(minLength: 8)
+                Switch(on: $prefs.userScripts)
             }
             if prefs.userScripts {
                 if scripts.loaded.isEmpty, scripts.skipped.isEmpty {

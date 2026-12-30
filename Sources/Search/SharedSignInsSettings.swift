@@ -143,7 +143,7 @@ struct SharedSignInsSettings: View {
 
             if !prefs.usesSpaces {
                 Card {
-                    Nothing("Spaces are off. Turn them on in Settings › Tabs to choose which sites share their sign-ins.")
+                    Nothing("Spaces are off. Turn them on in Settings › Spaces & Profiles to choose which sites share their sign-ins.")
                 }
             } else if reading && sites.isEmpty {
                 Card {
@@ -163,13 +163,13 @@ struct SharedSignInsSettings: View {
                     Card { Nothing("No site called “\(query.trimmingCharacters(in: .whitespaces))”.") }
                 }
                 if !sharedRows.isEmpty {
-                    GroupBlock(title: "Shared with every space", icon: "person.2") {
+                    GroupBlock(title: "Shared with every space") {
                         listCard { rows(sharedRows) }
                     }
                     .zIndex(movingTo == true ? 1 : 0)
                 }
                 if !unsharedRows.isEmpty {
-                    GroupBlock(title: "Not shared", icon: "square.stack.3d.up") {
+                    GroupBlock(title: "Not shared") {
                         listCard { rows(unsharedRows) }
                     }
                     .zIndex(movingTo == false ? 1 : 0)

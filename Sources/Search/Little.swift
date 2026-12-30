@@ -944,8 +944,8 @@ struct LittleView: View {
                     if let keep, let spaces, keepIn != nil {
                         OpenInPill(keep: keep, home: home(), spaces: spaces)
                     } else if let keep {
-                        Pill("Open in Search", glass: LittleGlass.on, action: keep)
-                            .help("Open in Search   ⌘O")
+                        Pill("Open in Kern", glass: LittleGlass.on, action: keep)
+                            .help("Open in Kern   ⌘O")
                     } else {
                         Spacer().frame(width: 64)
                     }
@@ -1100,9 +1100,9 @@ struct OpenInPill: View {
     /// menu with one space, or spaces off: Open in Search.
     @MainActor static func choices(home: UUID?) -> (label: String, others: [LinkChooser.Row]) {
         let all = Shared.prefs.usesSpaces ? LinkChooserPanel.allRows : []
-        guard all.count > 1 else { return ("Open in Search", []) }
+        guard all.count > 1 else { return ("Open in Kern", []) }
         let here = all.first { $0.space == home }
-        return ("Open in \(here?.name ?? "Search")", all.filter { $0.space != here?.space })
+        return ("Open in \(here?.name ?? "Kern")", all.filter { $0.space != here?.space })
     }
 
     static let font = Font.system(size: 11.5)
@@ -1155,8 +1155,8 @@ struct OpenInPill: View {
             .animation(Motion.quick, value: hovering)
             .animation(Motion.quick, value: spaces.open)
         } else {
-            Pill("Open in Search", glass: LittleGlass.on, action: keep)
-                .help("Open in Search   ⌘O")
+            Pill("Open in Kern", glass: LittleGlass.on, action: keep)
+                .help("Open in Kern   ⌘O")
         }
     }
 }

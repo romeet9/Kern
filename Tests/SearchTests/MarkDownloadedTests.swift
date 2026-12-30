@@ -33,7 +33,7 @@ final class MarkDownloadedTests: XCTestCase {
 
         let properties = try properties(file)
         XCTAssertEqual(properties[kLSQuarantineTypeKey as String] as? String, kLSQuarantineTypeWebDownload as String)
-        XCTAssertEqual(properties[kLSQuarantineAgentNameKey as String] as? String, "Search")
+        XCTAssertEqual(properties[kLSQuarantineAgentNameKey as String] as? String, "Kern")
         XCTAssertNil(whereFrom(file), "no address was given, so none goes with it")
     }
 
@@ -53,7 +53,7 @@ final class MarkDownloadedTests: XCTestCase {
         Browser.markDownloaded(file, from: URL(string: "https://someone:secret@example.com/files/a.dmg?v=2"))
 
         let after = try properties(file)
-        XCTAssertEqual(after[kLSQuarantineAgentNameKey as String] as? String, "Search")
+        XCTAssertEqual(after[kLSQuarantineAgentNameKey as String] as? String, "Kern")
         XCTAssertEqual(after[kLSQuarantineTypeKey as String] as? String, kLSQuarantineTypeWebDownload as String)
         XCTAssertEqual(after[kLSQuarantineTimeStampKey as String] as? Date, before[kLSQuarantineTimeStampKey as String] as? Date,
                        "still the time WebKit marked it")
@@ -68,7 +68,7 @@ final class MarkDownloadedTests: XCTestCase {
         Browser.markDownloaded(file, from: URL(string: "blob:https://example.com/8c1f2a"))
         Browser.markDownloaded(file, from: URL(string: "data:text/plain,hello"))
 
-        XCTAssertEqual(try properties(file)[kLSQuarantineAgentNameKey as String] as? String, "Search")
+        XCTAssertEqual(try properties(file)[kLSQuarantineAgentNameKey as String] as? String, "Kern")
         XCTAssertNil(whereFrom(file))
     }
 }

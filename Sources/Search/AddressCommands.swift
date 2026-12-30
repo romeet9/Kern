@@ -223,7 +223,7 @@ enum AddressCommand: Equatable {
         let asked = needle.split(separator: " ")
         let taken = Set([matching(needle, in: browser), near(needle, in: browser)].compactMap { $0?.commandID })
         let candidates = Command.all.map { AddressCommand.menu($0.id) }
-            + SettingsPanel.Page.allCases.map { AddressCommand.page($0) }
+            + SettingsMap.pages.map { AddressCommand.page($0) }
         var first: [AddressCommand] = [], rest: [AddressCommand] = []
         for candidate in candidates {
             if let id = candidate.commandID, taken.contains(id) { continue }

@@ -47,7 +47,7 @@ final class ScriptProfilesTests: XCTestCase {
         XCTAssertNil(unknown.objectsByEvaluating(withContainers: NSApplication.shared))
     }
 
-    /// Search.sdef, read by Cocoa scripting as it reads Search.app's
+    /// Search.sdef, read by Cocoa scripting as it reads Kern.app's
     /// (build.sh puts it there). The loader for an sdef isn't public: the
     /// check is skipped where it is gone.
     private static func loadDictionary() throws {

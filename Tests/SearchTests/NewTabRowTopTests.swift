@@ -28,6 +28,6 @@ final class NewTabRowTopTests: XCTestCase {
         XCTAssertTrue(SettingsIndex.applies(item, prefs))
         prefs.sidebar = false
         XCTAssertFalse(SettingsIndex.applies(item, prefs))
-        XCTAssertEqual(SettingsIndex.needs(item), "Only with the tabs down a side")
+        XCTAssertEqual(SettingsIndex.needs(item), "Only with tabs at the side")
     }
 }

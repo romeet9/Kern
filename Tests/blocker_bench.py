@@ -84,11 +84,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = str(ROOT / "build" / "Search.app")
+APP = str(ROOT / "build" / "Kern.app")
 W = "blocker-bench"
 HOME = os.path.expanduser("~")
-SUPPORT = f"{HOME}/Library/Application Support/Search ({W})"
-SUITE = f"com.officecommun.search.test.{W}"
+SUPPORT = f"{HOME}/Library/Application Support/Kern ({W})"
+SUITE = f"io.github.romeet9.kern.test.{W}"
 SOCK = f"{SUPPORT}/bench.sock"
 UBOL = "ddkjiahejlhfcafbddmgiahcphecmpfh"
 EXT = f"{SUPPORT}/Extensions/{UBOL}"
@@ -248,8 +248,8 @@ def as_in_safari(folder):
     if FLAVOR not in source: sys.exit(f"uBOL's flavour check isn't where it was in {ext}; look before benching")
     ext.write_text(source.replace(FLAVOR, "return 'safari'; // blocker_bench: as Safari answers"))
 
-MARKER = "/* Search: Chrome APIs WebKit lacks, filled in (ExtensionShims.swift) */"
-ENDER = "/* Search: end of shim */"
+MARKER = "/* Kern: Chrome APIs WebKit lacks, filled in (ExtensionShims.swift) */"
+ENDER = "/* Kern: end of shim */"
 
 def strip(folder):
     """The shim taken out of a prepared extension without Search noticing:

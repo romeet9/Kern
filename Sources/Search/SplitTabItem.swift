@@ -371,6 +371,11 @@ private struct SplitTabHalf: View {
         }
     }
 
+    /// Its site under its title, as the column's other tabs have it; not
+    /// with the pages side by side on one line, too narrow for it.
+    private var twoLines: Bool { stacked && prefs.twoLineTabs && !prefs.splitsInOneLine }
+    private var mark: CGFloat { twoLines ? MacLook.tabIcon : stacked ? 15 : 13 }
+
     @ViewBuilder
     private var titleContent: some View {
         if editing {
@@ -379,9 +384,9 @@ private struct SplitTabHalf: View {
         } else {
             HStack(spacing: stacked ? 8 : 5) {
                 if prefs.glyph == .icons || !tab.isBlank || narrow {
-                    Mark(icon: prefs.glyph == .icons ? tab.icon : nil, letter: tab.monogram, size: stacked ? 15 : 13, dim: tab.looksAsleep)
+                    Mark(icon: prefs.glyph == .icons ? tab.icon : nil, letter: tab.monogram, size: mark, dim: tab.looksAsleep)
                         .modifier(SleepMoon(visible: interactive && tab.showsSleepMoon, size: stacked ? 11 : 10))
-                        .frame(width: stacked ? 15 : 13, height: stacked ? 15 : 13)
+                        .frame(width: mark, height: mark)
                 }
                 if tab.shy {
                     Image(systemName: "eye.slash")
@@ -401,11 +406,20 @@ private struct SplitTabHalf: View {
                 }
                 if !narrow {
                     if tab.agent { AgentTabName(tab: tab, colour: Palette.ink) }
+                    VStack(alignment: .leading, spacing: 1) {
                     TitleAtRest(label: title, rest: rest, shown: atRest, hovering: hovering,
                                 size: stacked ? prefs.sideTitle : 12,
                                 colour: focused || prefs.highContrastText ? Palette.ink : hovering ? Palette.ink.opacity(0.7) : greys.muted,
                                 roomy: stacked, dim: dim, record: stacked ? nil : tab.id, memory: memory,
                                 pullRequestStatus: tab.pullRequestStatus, badgeSpacing: stacked ? 8 : 5)
+                        .fontWeight(twoLines ? .medium : nil)
+                    if twoLines, let site = tab.siteLine {
+                        Text(site)
+                            .font(.system(size: 11))
+                            .lineLimit(1)
+                            .foregroundStyle(prefs.highContrastText ? Palette.ink : Palette.muted)
+                    }
+                    }
                 }
             }
         }

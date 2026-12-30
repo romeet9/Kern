@@ -7,15 +7,17 @@ import XCTest
 @MainActor
 final class IPhoneAskTests: XCTestCase {
     private var store: UserDefaults!
-    private let suite = "com.officecommun.search.iphoneask-tests-\(getpid())"
+    private let suite = "io.github.romeet9.kern.iphoneask-tests-\(getpid())"
 
     override func setUp() {
         super.setUp()
+        OptIn.on = true
         store = UserDefaults(suiteName: suite)
         store.removePersistentDomain(forName: suite)
     }
 
     override func tearDown() {
+        OptIn.on = false
         store.removePersistentDomain(forName: suite)
         super.tearDown()
     }

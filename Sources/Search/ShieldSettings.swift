@@ -16,8 +16,7 @@ struct ShieldSettings: View {
     }
 
     var body: some View {
-        Rule()
-        Line("Sites it's off for", "Includes subdomains. Open pages change when reloaded.") {
+        Line("Allow ads on", "Reload a page to see the change") {
             HStack(spacing: 8) {
                 TextField("Site", text: $site, prompt: Text(verbatim: "example.com"))
                     .frame(maxWidth: 145)
@@ -31,11 +30,11 @@ struct ShieldSettings: View {
             Rule()
             Line(host) {
                 Pill("Remove") { shield.pause(host, false) }
-                    .accessibilityLabel("Remove \(host) from sites Shield is off for")
+                    .accessibilityLabel("Remove \(host) from the sites ads are allowed on")
             }
         }
         Rule()
-        Line("Use my own filters", "Add rules and filter lists in uBlock Origin or Adblock Plus syntax.") {
+        Line("Use my own filters", "Written as for uBlock Origin or Adblock Plus") {
             Switch(on: Binding(get: { custom.enabled }, set: custom.setEnabled))
                 .accessibilityLabel("Use my own filters")
         }
@@ -57,7 +56,7 @@ struct ShieldSettings: View {
                     .frame(height: 100)
                     .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Palette.hairline))
                     .accessibilityLabel("My filters")
-                Text("Enter one filter per line. Exceptions apply to custom filters only. Use Sites it's off for to turn off all Shield blocking for a site.")
+                Text("Enter one filter per line. Exceptions apply to custom filters only. Use Allow ads on to turn off all Shield blocking for a site.")
                     .font(.system(size: 11.5))
                     .foregroundStyle(Palette.muted)
                     .fixedSize(horizontal: false, vertical: true)

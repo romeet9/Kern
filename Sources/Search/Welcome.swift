@@ -141,7 +141,7 @@ struct WelcomePanel: View {
     private var welcome: some View {
         VStack(spacing: 22) {
             VStack(spacing: 10) {
-                Text("Search")
+                Text("Kern")
                     .font(.system(size: 34, weight: .medium))
                     .foregroundStyle(Palette.ink)
                 Text("A browser with nothing in the way. Four megabytes, the engine already in your Mac, and as little around the page as we could manage.")
@@ -373,14 +373,14 @@ struct WelcomePanel: View {
             // The ask in a card of its own, ticked once it's done.
             HStack(spacing: 12) {
                 if isDefault {
-                    Text("Search is the default browser")
+                    Text("Kern is the default browser")
                         .font(.system(size: 13.5))
                         .foregroundStyle(Palette.ink)
                     Spacer(minLength: 8)
                     Badge(sign: "checkmark", filled: true)
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
                 } else {
-                    Big("Make Search the default", filled: true) {
+                    Big("Make Kern the default", filled: true) {
                         asked = true
                         Links.becomeDefault { _ in isDefault = Links.isDefault }
                     }
@@ -445,16 +445,16 @@ struct WelcomePanel: View {
             Tip(keys: "⌘T", what: "A new tab. Type a place, or words to search."),
             Tip(keys: "⌘K", what: "Every open tab, by name."),
             Tip(keys: "⌘,", what: "Settings, including passwords and updates. ⌘F there finds any setting."),
-            Tip(keys: "⌃1", what: "Spaces: separate tabs and sign-ins. Turn them on in Settings › Spaces & Pins, or Set Up Like Arc there."),
+            Tip(keys: "⌃1", what: "Spaces: separate tabs and sign-ins. Turn them on in Settings › Spaces & Profiles, or Set Up Like Arc there."),
             Tip(keys: "⌥⌘N", what: "Split a page in two, ⌥-click a tab to put it beside the page, or drag a tab onto a page; ⌃⌘← and ⌃⌘→ go from one page to the other, and ⌥⌘N again puts them apart."),
-            Tip(keys: "⌘O", what: "Links from other apps open in a small window; ⌘O keeps one as a tab. Settings › Browsing."),
-            Tip(keys: "⌘L", what: "Suggestions from your search engine as you type — off until you turn them on in Settings › Browsing."),
+            Tip(keys: "⌘O", what: "Links from other apps open in a small window; ⌘O keeps one as a tab. Settings › General."),
+            Tip(keys: "⌘L", what: "Suggestions from your search engine as you type — off until you turn them on in Settings › Search."),
             Tip(keys: "⌘", what: "Held, it can show each tab's number for ⌘1–9. Settings › Tabs."),
-            Tip(keys: "⌘,", what: "A painted wall behind the blank tab, if you want one — Settings › Themes. Off until you choose."),
+            Tip(keys: "⌘,", what: "A painted wall behind the blank tab, if you want one — Settings › Appearance. Off until you choose."),
             Tip(keys: "⌘1", what: "Pressed again on its pin, back to where you were."),
-            Tip(keys: "⇧⌘P", what: "Float a video in Search's window, or in macOS's picture in picture. Settings › Browsing."),
+            Tip(keys: "⇧⌘P", what: "Float a video in Kern's window, or in macOS's picture in picture. Settings › Websites."),
             Tip(keys: "⌃-click", what: "Claude or ChatGPT in a side panel beside the page: right-click a tab › Open in Side Panel, or View › Side Panel."),
-            Tip(keys: "⌘Q", what: "Search can ask before it quits. Settings › General."),
+            Tip(keys: "⌘Q", what: "Kern can ask before it quits. Settings › General."),
             Tip(keys: "⌘,", what: "Your Apple passwords, under the sign-in field — Settings › Passwords."),
         ]
         if translator {
@@ -624,7 +624,7 @@ struct WelcomePanel: View {
             Logomark()
                 .fill(Palette.ink, style: FillStyle(eoFill: true))
                 .aspectRatio(Logomark.canvas.width / Logomark.canvas.height, contentMode: .fit)
-                .frame(height: size * 0.56)
+                .frame(height: size * 0.86)
         }
     }
 

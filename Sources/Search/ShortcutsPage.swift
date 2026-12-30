@@ -38,10 +38,10 @@ struct ShortcutsPage: View {
 
     private var numbersNote: String {
         if prefs.usesSpaces && prefs.spacesOnCommand {
-            return "The ninth is the last. ⌘1–⌘9 switch spaces: Settings › Spaces & Pins"
+            return "The ninth is the last. ⌘1–⌘9 switch spaces: Settings › Spaces & Profiles"
         }
         return prefs.usesSpaces
-            ? "The ninth is the last. To switch spaces with them instead: Settings › Spaces & Pins"
+            ? "The ninth is the last. To switch spaces with them instead: Settings › Spaces & Profiles"
             : "The ninth is the last. With spaces on, they can switch spaces instead"
     }
 
@@ -106,7 +106,7 @@ struct ShortcutsPage: View {
                             if !commands.isEmpty { Rule() }
                             Line("Tab 1 to 9", numbersNote) {
                                 FixedKey(text: KeyCombo.tabNumbers)
-                                    .help("Set in Settings › Spaces & Pins")
+                                    .help("Set in Settings › Spaces & Profiles")
                             }
                         }
                     }

@@ -68,7 +68,7 @@ enum ColumnMenu {
             add("Convert “\(here.name)” to Folder…") { [weak browser] in browser?.askFolderFromSpace(here.id) }
         }
         add(strip ? "Tab Settings…" : "Sidebar Settings…") { [weak browser] in
-            browser?.settingsPage = .tabs
+            browser?.settingsPage = .sidebar
             browser?.tuning = true
         }
         return menu

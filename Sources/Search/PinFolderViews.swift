@@ -31,7 +31,7 @@ struct PinFolderHeading: View {
     /// A heading's height: a tab row's, so a folder sits among the pins as
     /// one more of them; with icons only, a group heading's.
     static func height(_ prefs: Preferences, compact: Bool) -> CGFloat {
-        compact ? GroupHeading.compactHeight : prefs.sideRow
+        compact ? GroupHeading.compactHeight : prefs.sideLine
     }
 
     /// The width a tab row gives its site's icon (SideRow's Mark).

@@ -49,7 +49,7 @@ final class ListedPinsTilesTests: XCTestCase {
         XCTAssertTrue(SettingsIndex.applies(item, prefs))
         prefs.listsPins = false
         XCTAssertFalse(SettingsIndex.applies(item, prefs))
-        XCTAssertEqual(SettingsIndex.needs(item, prefs), "Only with Pinned rows on")
+        XCTAssertEqual(SettingsIndex.needs(item, prefs), "Turn on Show pins as rows with names")
     }
 
     /// Several rows share one size; a short last row stays left-aligned

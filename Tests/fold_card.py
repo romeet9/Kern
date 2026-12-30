@@ -9,8 +9,7 @@ layer above it that clips), the column's edge and the buttons' slide.
 
 Before: the page was given its new size before the column slid away, and
 kept it until the column was back, its card's round corners and edge
-running 216 points past the window's right edge both ways; folded, a gap
-and round corners stayed round the page; and the buttons, on an animation
+running 216 points past the window's right edge both ways; and the buttons, on an animation
 of their own, ran a frame or two ahead of the column.
 """
 import os, sys, time, json
@@ -54,13 +53,13 @@ try:
         over = max(max(f["card"][0] + f["card"][2] - W, f["card"][1] + f["card"][3] - H) for f in tr)
         t.ok(f"{name}: the page never past the window's edge", over <= 0.5, over)
         widths = p["pageWidths"]
-        t.ok(f"{name}: the page laid out at most once more", len(widths) <= 2, widths)
+        t.ok(f"{name}: the page's width follows on every frame", len(widths) >= 8, widths)
         rest = max(f["column"] for f in tr)
         lag = max(abs(f["lights"] - (f["column"] - rest)) for f in tr if not f["lightsHidden"])
         t.ok(f"{name}: the buttons ride the column's frames", lag <= 9, lag)
         folded = tr[-1] if name == "away" else tr[0]
-        t.ok(f"{name}: folded, the page is the whole window, square",
-             folded["card"] == [0, 0, W, H] and folded["radius"] == 0, folded)
+        t.ok(f"{name}: folded, the same card, only wider",
+             folded["card"] == [8, 8, W - 16, H - 16] and folded["radius"] == 10, folded)
         out = tr[0] if name == "away" else tr[-1]
         t.ok(f"{name}: out, the card has its gap and corners",
              W - out["card"][0] - out["card"][2] == 8 and out["radius"] == 10, out)

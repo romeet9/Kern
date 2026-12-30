@@ -9,7 +9,7 @@ import NoWindows
 /// Store.world and Store.folder are read once, so every test of a run lives
 /// in whichever world was asked for first — the run is one world however
 /// many test classes name their own. It used to be a folder under
-/// ~/Library/Application Support, "Search (<first class>-<pid>)", left
+/// ~/Library/Application Support, "Kern (<first class>-<pid>)", left
 /// behind by every run. And since no test brings back last launch's windows,
 /// the run never left "launching": each Browsers.save() wrote the windows
 /// open and then everything already in windows.json again (see
@@ -65,7 +65,7 @@ enum TestWorld {
             Disk.drain()
             try? FileManager.default.removeItem(at: home)
             if let world = Store.world {
-                let suite = "com.officecommun.search.test.\(world)"
+                let suite = "io.github.romeet9.kern.test.\(world)"
                 UserDefaults.standard.removePersistentDomain(forName: suite)
                 CFPreferencesAppSynchronize(suite as CFString)
                 // The emptied file too, from the real home: this run's own.
@@ -96,12 +96,12 @@ enum TestWorld {
     }
 
     /// Settings files of earlier runs that never reached their cleanup (a
-    /// crash, a run stopped by hand): com.officecommun.search.test.unit-<pid>
+    /// crash, a run stopped by hand): io.github.romeet9.kern.test.unit-<pid>
     /// whose process is gone. A run still going keeps its own.
     private static func sweepEarlierRuns() {
         guard let preferences,
               let names = try? FileManager.default.contentsOfDirectory(atPath: preferences.path) else { return }
-        let prefix = "com.officecommun.search.test.unit-", suffix = ".plist"
+        let prefix = "io.github.romeet9.kern.test.unit-", suffix = ".plist"
         for name in names where name.hasPrefix(prefix) && name.hasSuffix(suffix) {
             let digits = name.dropFirst(prefix.count).dropLast(suffix.count)
             guard let pid = pid_t(digits), String(pid) == digits, pid != getpid() else { continue }

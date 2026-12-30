@@ -14,7 +14,7 @@
 ```sh
 swift test --filter 'MessageCode|FormFieldCorpusTests|FormFrameTests|FormRelayOriginTests|ApplePasswordsTests|ApplePairingTests|ContactFillTests|AccountListKeysTests|AccountListRoomTests|ReduceAnimationsTests|CertificateExceptionTests|AgentControlTests|SettingsIndexTests'
 ./build.sh debug
-plutil -extract NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac raw -o - build/Search.app/Contents/Info.plist
+plutil -extract NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac raw -o - build/Kern.app/Contents/Info.plist
 ```
 
 The plist check should return `true`: other native inputs, including the address bar, aren't opted in. `testInlineCodeUsesWebKitsTextInputClient` focuses real WebKit fields and inserts `001234` through the active AppKit text-input client, once into a single input and once across six cells. The window’s key status and successful TLS check are supplied by the test. Passing this test does **not** establish that macOS displays a suggestion for a delivered SMS. Set `SEARCH_ACCOUNT_SHOTS` to an existing folder to capture the synthetic field before and after insertion.

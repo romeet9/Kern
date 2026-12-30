@@ -239,7 +239,7 @@ final class PinFoldersTests: XCTestCase {
         XCTAssertTrue(Search.Tab.keptInView(asleep: true, restored: false, tucked: false))
         XCTAssertTrue(Search.Tab.keptInView(asleep: false, restored: false, tucked: false))
         XCTAssertFalse(Search.Tab.keptInView(asleep: false, restored: false, tucked: true),
-                       "one of Search's own pages closed with ⌘W holds no page to let go of")
+                       "one of Kern's own pages closed with ⌘W holds no page to let go of")
     }
 
     /// The switch off, a folded folder draws what it drew before: its

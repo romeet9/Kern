@@ -74,7 +74,12 @@ enum OptIn {
 
     /// Whether the card and the welcome offer the field: until an email has
     /// been given once.
-    static func offered(_ store: UserDefaults = Store.settings) -> Bool { !joined(store) }
+    static func offered(_ store: UserDefaults = Store.settings) -> Bool { on && !joined(store) }
+
+    /// Off in Kern: the lists are Office Commun's, for Search, and Kern sends
+    /// nobody's address there. A test run pointed at a server of its own
+    /// (SEARCH_OPTIN_URL), and the unit tests, still draw and send it.
+    static var on = Store.testing && ProcessInfo.processInfo.environment["SEARCH_OPTIN_URL"] != nil
 
     /// The What's New card's "Get Search for iPhone early" block, or the
     /// welcome's page with it, was put in front of this person once.
@@ -146,7 +151,7 @@ enum OptIn {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         // Fixed words where CFNetwork would put the app's build, the
         // Darwin version and the Mac's languages.
-        request.setValue("Search", forHTTPHeaderField: "User-Agent")
+        request.setValue("Kern", forHTTPHeaderField: "User-Agent")
         request.setValue("en", forHTTPHeaderField: "Accept-Language")
         request.httpBody = try? JSONSerialization.data(withJSONObject: body(email: email, list: list, source: source), options: [.sortedKeys])
         return request
@@ -440,7 +445,7 @@ struct OptInBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("Get Search for iPhone early")
+                Text("Get Kern for iPhone early")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Palette.ink)
                 Text("Leave your email for the iPhone beta. After that, rare emails: only useful new features and big updates.")
@@ -470,7 +475,7 @@ struct OptInWelcomePage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Search for iPhone, early.")
+                Text("Kern for iPhone, early.")
                     .font(.system(size: 26, weight: .medium))
                     .foregroundStyle(Palette.ink)
                 Text("Leave your email and get the iPhone beta before everyone else. After that, rare emails: only useful new features and big updates.")

@@ -118,7 +118,7 @@ final class ScriptSetsAddressTests: XCTestCase {
         XCTAssertEqual(Scripting.refusal(page, in: window, to: "https://example.com/"), "Only a browser window's tabs can be sent somewhere.")
     }
 
-    /// Search.sdef, read by Cocoa scripting as it reads Search.app's, as
+    /// Search.sdef, read by Cocoa scripting as it reads Kern.app's, as
     /// ScriptProfilesTests loads it.
     private static func loadDictionary() throws {
         guard NSScriptClassDescription(for: ScriptTab.self) == nil else { return }

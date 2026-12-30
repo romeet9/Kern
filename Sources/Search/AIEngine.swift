@@ -53,7 +53,7 @@ final class AIEngine: ObservableObject {
     }
     @Published var offered: Offer?
 
-    nonisolated static let identifier = "com.officecommun.search.ai-engine"
+    nonisolated static let identifier = "io.github.romeet9.kern.ai-engine"
 
     enum State: Equatable {
         case absent
@@ -310,7 +310,7 @@ final class AIEngine: ObservableObject {
                 throw Stopped(why: "The engine's signature doesn't hold up. Remove it in Settings › AI and download it again.")
             }
             guard let modelFD = checked.1 else {
-                throw Stopped(why: "The model isn't the one Search expects. Remove it in Settings › AI and download it again.")
+                throw Stopped(why: "The model isn't the one Kern expects. Remove it in Settings › AI and download it again.")
             }
             defer { close(modelFD) }
             try spawn(engine, modelFD: modelFD)

@@ -6,7 +6,7 @@ logins for, and was given the page underneath. In a hidden probe, against a
 local site, with a local extension.
 
 Build first (`./build.sh`), then `python3 Tests/extension_peek_active.py`. A
-copy of build/Search.app under a bundle id of its own, hidden, in a world of
+copy of build/Kern.app under a bundle id of its own, hidden, in a world of
 its own; the copy, its WebKit folders and the world are removed afterwards.
 
 Checked: with a peek in front, the popup's active tab in the current window
@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import split_view as sv  # noqa: E402
 
 sv.use("extension-peek-active")
-BUNDLE = "com.officecommun.search.peekactive"
+BUNDLE = "io.github.romeet9.kern.peekactive"
 work = Path(tempfile.mkdtemp(prefix="search-peek-active-"))
 
 FILES = {
@@ -59,8 +59,8 @@ chrome.tabs.onActivated.addListener((info) => {
 
 
 def probe_copy():
-    app = work / "Search.app"
-    shutil.copytree(Path(sv.ROOT, "build", "Search.app"), app, symlinks=True)
+    app = work / "Kern.app"
+    shutil.copytree(Path(sv.ROOT, "build", "Kern.app"), app, symlinks=True)
     subprocess.run(["/usr/libexec/PlistBuddy", "-c", f"Set :CFBundleIdentifier {BUNDLE}", str(app / "Contents/Info.plist")], check=True)
     (app / "Contents/embedded.provisionprofile").unlink(missing_ok=True)
     subprocess.run(["codesign", "-f", "-s", "-", "--entitlements", str(Path(sv.ROOT, "Search.entitlements")), "--deep", str(app)],

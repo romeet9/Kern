@@ -102,7 +102,7 @@ struct DevToolsOffer: Equatable, Identifiable {
 @MainActor
 final class DevToolsPackages: ObservableObject {
     static let shared = DevToolsPackages()
-    nonisolated static let identifierPrefix = "com.officecommun.search.devtools."
+    nonisolated static let identifierPrefix = "io.github.romeet9.kern.devtools."
     nonisolated static let webInspectorKey = "devtools.webInspector"
 
     enum State: Equatable {
@@ -270,8 +270,8 @@ final class DevToolsPackages: ObservableObject {
             case .missing: "The package's files are missing."
             case .hash: "The package isn't the one the feed lists."
             case .signature: "The package's signature doesn't hold up."
-            case .searchTooOld: "This package needs a newer Search. Update Search."
-            case .packageTooOld: "This package is too old for this Search. Update the package."
+            case .searchTooOld: "This package needs a newer Kern. Update Kern."
+            case .packageTooOld: "This package is too old for this Kern. Update the package."
             case .notAPackage: "This isn't a developer tools package."
             case .layout: "The download isn't laid out as a package should be."
             }
@@ -701,7 +701,7 @@ final class DevToolsHostBridge: NSObject, SearchDevToolsExtensionHost {
 
     init(id: String) {
         self.id = id
-        isolatedWorld = WKContentWorld.world(name: "Search Developer \(id)")
+        isolatedWorld = WKContentWorld.world(name: "Kern Developer \(id)")
     }
 
     func ephemeralSession() -> URLSession {
@@ -734,7 +734,7 @@ final class DevToolsHostBridge: NSObject, SearchDevToolsExtensionHost {
     lazy var defaults: UserDefaults = UserDefaults(suiteName: Self.suite(id)) ?? DevToolsMemoryDefaults()
 
     nonisolated static func suite(_ id: String) -> String {
-        let base = Store.testing ? "com.officecommun.search.test.\(Store.world ?? "test")" : (Bundle.main.bundleIdentifier ?? "com.officecommun.search")
+        let base = Store.testing ? "io.github.romeet9.kern.test.\(Store.world ?? "test")" : (Bundle.main.bundleIdentifier ?? "io.github.romeet9.kern")
         return "\(base).devtools.\(id)"
     }
 
@@ -953,10 +953,6 @@ struct DevToolsPackageList: View {
     var body: some View {
         let listed = packages.listed
         let installed = packages.installed
-        if listed.isEmpty {
-            Rule()
-            Line("No packages offered right now", "They come with the next check for updates") { EmptyView() }
-        }
         ForEach(listed) { offer in
             Rule()
             row(offer, installed: installed[offer.id])
@@ -1006,9 +1002,9 @@ struct DevToolsPackageList: View {
                 }
             }
         case .removedLoaded:
-            Line(offer.name, "Removed. Restart Search to unload it.") { Pill("Restart") { Updater.shared.relaunch() } }
+            Line(offer.name, "Removed. Restart Kern to unload it.") { Pill("Restart") { Updater.shared.relaunch() } }
         case .updatedLoaded:
-            Line(offer.name, "Updated. Restart Search to use the new version.") { Pill("Restart") { Updater.shared.relaunch() } }
+            Line(offer.name, "Updated. Restart Kern to use the new version.") { Pill("Restart") { Updater.shared.relaunch() } }
         case .idle:
             Line(offer.name + (installed.map { " \($0.offer.display)" } ?? ""), "\(offer.summary)\(adds)\n\(version)") {
                 HStack(spacing: 6) {

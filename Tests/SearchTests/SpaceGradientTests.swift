@@ -16,7 +16,7 @@ final class SpaceGradientTests: XCTestCase {
     override class func tearDown() {
         if let world = Store.world, world.hasPrefix("space-gradient-") {
             try? FileManager.default.removeItem(at: Store.folder)
-            UserDefaults.standard.removePersistentDomain(forName: "com.officecommun.search.test.\(world)")
+            UserDefaults.standard.removePersistentDomain(forName: "io.github.romeet9.kern.test.\(world)")
         }
         super.tearDown()
     }
@@ -530,7 +530,7 @@ final class SpaceGradientTests: XCTestCase {
         studio.gradient = SpaceGradient(colours: [blue, orange], angle: 45, grain: true)
         let items = SyncItems.spaces([Space.first(), studio])
         XCTAssertEqual(items[SyncItems.spaceKey(studio.id)], plain[SyncItems.spaceKey(studio.id)],
-                       "the space's own item reads as an older Search writes it")
+                       "the space's own item reads as an older Kern writes it")
         XCTAssertNotNil(items[SyncItems.gradientKey(studio.id)])
         let back = SyncItems.applySpaces(items, to: [], profile: Profile.personalID, home: Space.firstID)
         XCTAssertEqual(back.first { $0.id == studio.id }?.gradient, studio.gradient)
@@ -555,7 +555,7 @@ final class SpaceGradientTests: XCTestCase {
         let gone = SyncItems.applySpaces(plain, to: back, profile: Profile.personalID, home: Space.firstID)
         XCTAssertNil(gone.first { $0.id == studio.id }?.strength, "back to Subtle on one Mac: on the other too")
         XCTAssertTrue(SyncItems.understood(SyncItems.strengthKey(studio.id), #""rich""#))
-        XCTAssertFalse(SyncItems.understood(SyncItems.strengthKey(studio.id), #""ultra""#), "a newer Search's, carried along")
+        XCTAssertFalse(SyncItems.understood(SyncItems.strengthKey(studio.id), #""ultra""#), "a newer Kern's, carried along")
     }
 
     /// A Search from before strengths carries the item along untouched.

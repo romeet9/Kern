@@ -133,7 +133,7 @@ struct BookmarksBar: View {
         }
         .background {
             // In the card, the card's own ground.
-            if ground != .card {
+            if ground != .card, !(ground == .frame && browser.hasAmbientLight) {
                 ZStack {
                     // On glass the window's ground, colour and all, shows
                     // through (Glass.swift).
@@ -426,7 +426,7 @@ struct SideBookmarks: View {
     var body: some View {
         let tiles = SideBookmarks.tiles(prefs, compact: compact)
         let open = SideBookmarks.open(bookmarks, compact: compact)
-        let lines = SideBookmarks.lines(bookmarks.roots, tiles: tiles, room: room, row: prefs.sideRow, open: open)
+        let lines = SideBookmarks.lines(bookmarks.roots, tiles: tiles, room: room, row: prefs.sideLine, open: open)
         VStack(spacing: 0) {
             VStack(alignment: compact && !names ? .center : .leading, spacing: SideBookmarks.gap) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
@@ -499,7 +499,7 @@ struct SideBookmarks: View {
                 } else if compact {
                     mark.frame(width: Metrics.iconTile, height: Metrics.iconTile)
                 } else if tile {
-                    mark.frame(width: prefs.sideRow, height: prefs.sideRow)
+                    mark.frame(width: prefs.sideLine, height: prefs.sideLine)
                 } else {
                     HStack(spacing: 8) {
                         if tree {
@@ -523,7 +523,7 @@ struct SideBookmarks: View {
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 10)
-                    .frame(height: prefs.sideRow)
+                    .frame(height: prefs.sideLine)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }

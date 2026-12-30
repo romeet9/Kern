@@ -65,7 +65,7 @@ extension Browser {
     /// Also on in edge-to-edge mode when Settings › Appearance › Advanced ›
     /// The column › Float the hidden column as a card is enabled (#1952).
     var columnFloats: Bool {
-        folded && !frontFillsHere && (asCards || (prefs.sidebar && prefs.floatingColumn))
+        !frontFillsHere && prefs.sidebar && (asCards || (folded && prefs.floatingColumn))
     }
 
     static func foldTitle(sidebar: Bool, folded: Bool, shrinks: Bool, icons: Bool) -> String {
@@ -107,7 +107,7 @@ extension Browser {
         // had been, the window's buttons over it — and slid out again.
         if folded, peeking {
             foldTicket += 1
-            moveColumn(out: true) {
+            moveColumn(out: true, docks: true) {
                 self.peeking = false
                 self.folded = false
             }
@@ -159,8 +159,10 @@ extension Browser {
             return
         }
         let away = !folded
-        moveColumn(out: folded) { self.folded.toggle() }
-        if away, leavingOnGlass { leaveOnGlass(false, after: Motion.columnAway + 0.1) }
+        moveColumn(out: folded, docks: true) { self.folded.toggle() }
+        if away, leavingOnGlass {
+            leaveOnGlass(false, after: (prefs.sidebar && prefs.liveReflow ? Motion.docked : Motion.columnAway) + 0.1)
+        }
     }
 
     /// The first time the tabs are put away, a line says what brings them
@@ -190,14 +192,16 @@ extension Browser {
     /// only then sent off the window's edge, where it waits for the next
     /// time; coming back, it is put in its place, still clear, a turn
     /// before it fades in.
-    func moveColumn(out: Bool, _ change: @escaping () -> Void) {
+    /// `docks`: the page beside it changes width with it, on every frame
+    /// (Preferences.liveReflow), on Motion.docking.
+    func moveColumn(out: Bool, docks: Bool = false, _ change: @escaping () -> Void) {
         // The column is about to lift off the glass or come back onto it:
         // the blur is whole at once, not left with the hole cut around the
         // folded page that covered the window, or the column would show the
         // desktop through it until the page's card settled and cut it again.
         GlassPanes.unsettle(window)
         guard prefs.sidebar, Motion.fadesColumn else {
-            withAnimation(Motion.folding(out: out)) { change() }
+            withAnimation(docks && prefs.sidebar && prefs.liveReflow ? Motion.docking(out: out) : Motion.folding(out: out)) { change() }
             return
         }
         fadeTicket += 1
@@ -448,7 +452,8 @@ extension Browser {
         // column's width, titles and all, lies over the page.
         if prefs.iconsOpened, !folded, let size = window.contentView?.bounds.size {
             let right = prefs.sidePosition == .right
-            return right ? point.x >= size.width - prefs.columnWidth : point.x <= prefs.columnWidth
+            let reach = prefs.columnWidth + (columnFloats ? Metrics.cardGap : 0)
+            return right ? point.x >= size.width - reach : point.x <= reach
         }
         guard folded, !frontFillsHere, let size = window.contentView?.bounds.size else { return false }
         let fromTop = size.height - point.y - revealPush
@@ -835,7 +840,7 @@ struct Fold: View {
                     // own white where the page is no card.
                     // Away exactly when the lights are, which ride with it.
                     SideBar(browser: browser, prefs: prefs, onFrame: browser.asCards || floating,
-                            corner: floating ? Metrics.cardRadius : 0, onDrag: { [pointer, onDrag] width in
+                            corner: floating ? Metrics.paneRadius : 0, onDrag: { [pointer, onDrag] width in
                         pointer.edgeHeld = width != nil
                         onDrag(width)
                     })
@@ -845,7 +850,7 @@ struct Fold: View {
                                              // Opened over the page from icons, a ground of its own
                                              // whatever lies behind the column at rest.
                                              ground: prefs.iconsOpened || browser.columnGround && !(browser.homeBehindChrome && !browser.folded),
-                                             corner: floating ? Metrics.cardRadius : 0))
+                                             corner: floating ? Metrics.paneRadius : 0))
                         // Folded away beside a page that is a card, the
                         // page has the whole window, and the column comes
                         // out over it as a card of its own, as Arc's does:
@@ -943,7 +948,7 @@ struct Fold: View {
             resetPending()
             guard prefs.sidebar else { return }
             browser.peeking = false
-            browser.moveColumn(out: !hides) { browser.folded = hides }
+            browser.moveColumn(out: !hides, docks: true) { browser.folded = hides }
         }
         // The address typed into a row, or the name of a new group or
         // folder, is done with, and the pointer went elsewhere while it was:
@@ -996,9 +1001,9 @@ struct Fold: View {
         floating ? CGSize(width: right ? -gap : gap, height: -gap) : .zero
     }
 
-    private var lightsInset: CGSize {
-        Fold.lightsInset(floating: prefs.sidebar && floating, right: onRight, gap: Metrics.cardGap)
-    }
+    /// Nothing to ride by: the buttons themselves are placed in the card's
+    /// corner (App's Lights.keep), so they are pressed where they are seen.
+    private var lightsInset: CGSize { .zero }
 
     /// How far the column is slid off the window's edge: all of it, the
     /// floating card's gap included.
@@ -1563,12 +1568,13 @@ private struct FoldShadow: ViewModifier {
     var corner: CGFloat = 0
 
     func body(content: Content) -> some View {
-        let color = Color.black.opacity(0.14 * strength)
+        // At rest beside the page, a card of its own: a faint shadow round it.
+        let color = Color.black.opacity(corner > 0 ? 0.05 + 0.09 * strength : 0.14 * strength)
         if behind {
             content.background {
                 RoundedRectangle(cornerRadius: corner, style: .continuous)
                     .fill(ground ? Palette.ground : Color.clear)
-                    .shadow(color: color, radius: 20, x: x, y: y)
+                    .shadow(color: color, radius: 12 + 8 * strength, x: x * strength, y: y + (corner > 0 ? 2 : 0))
             }
         } else {
             content.shadow(color: color, radius: 20, x: x, y: y)

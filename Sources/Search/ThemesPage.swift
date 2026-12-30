@@ -24,22 +24,13 @@ struct ThemesPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            mock
-
-            // A pop-up where the four segments would run off the card. By the preview's width (see
-            // mock): the segments' ideal width counts each as the widest.
-            Group {
-                if width >= 470 {
-                    families.pickerStyle(.segmented)
-                } else {
-                    families.pickerStyle(.menu).fixedSize()
-                }
-            }
+            families
+            // Nothing to fit a background to until there is one.
+            if family != .off { mock }
 
             switch family {
             case .off:
-                Text("The blank tab stays plain.")
-                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                EmptyView()
             case .solid:
                 solid
             case .gradient:
@@ -56,10 +47,33 @@ struct ThemesPage: View {
     }
 
     private var families: some View {
-        Picker("", selection: Binding(get: { family }, set: choose)) {
-            ForEach(HomeTheme.Family.allCases) { Text($0.title).tag($0) }
+        Pictures(options: HomeTheme.Family.allCases.map { ($0, $0.title, AnyView(FamilyPicture(family: $0))) },
+                 selection: Binding(get: { family }, set: choose))
+    }
+
+    /// A blank tab in small, as each family has it.
+    private struct FamilyPicture: View {
+        let family: HomeTheme.Family
+
+        var body: some View {
+            ZStack {
+                switch family {
+                case .off: Palette.ground
+                case .solid: Color(red: 0.83, green: 0.87, blue: 0.92)
+                case .gradient:
+                    LinearGradient(colors: [Color(red: 0.62, green: 0.76, blue: 0.98), Color(red: 0.98, green: 0.76, blue: 0.84)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                case .image:
+                    Palette.wash
+                    Image(systemName: "photo").font(.system(size: 17)).foregroundStyle(Palette.muted)
+                }
+                if family != .image {
+                    Capsule().fill(Palette.raised)
+                        .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 0.5))
+                        .frame(width: 34, height: 7)
+                }
+            }
         }
-        .labelsHidden()
     }
 
     // MARK: - the live preview
@@ -271,7 +285,7 @@ struct ThemesPage: View {
                         if prefs.homeTheme == .custom { prefs.homeTheme = .off }
                     }
                 }
-                Text("A copy is kept inside Search.")
+                Text("A copy is kept inside Kern.")
                     .font(.system(size: 11)).foregroundStyle(Palette.muted)
             }
         }

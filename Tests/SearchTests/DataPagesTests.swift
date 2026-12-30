@@ -90,7 +90,7 @@ final class DataPagesTests: XCTestCase {
     }
 
     func testJSONIsSetOut() async throws {
-        let json = #"{"name":"Search","tags":["a","b"],"site":"https://example.com/x","n":12345678901234567890,"ok":true,"none":null,"empty":{}}"#
+        let json = #"{"name":"Kern","tags":["a","b"],"site":"https://example.com/x","n":12345678901234567890,"ok":true,"none":null,"empty":{}}"#
         let text = try await open("data.json", json, ask: """
             [(document.querySelector(".dp") ? "drawn" : "") + (document.querySelector(".bar input").click(), ""),
              [...document.querySelectorAll(".dp .key")].map(k => k.textContent).join(" "),

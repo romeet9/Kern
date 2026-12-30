@@ -8,7 +8,7 @@ With Glass (Frosted) and the page as a card, turning on Hide the column
 until the pointer reaches the edge took the page edge to edge, its card's
 gap, edge and round corners gone, as ⌘S does. That is how such a column
 rests, so the card stays: the page a gap in from every side. ⌘S with the
-column kept still goes edge to edge.
+column kept leaves the same card.
 """
 import subprocess
 import sys
@@ -36,19 +36,22 @@ def main():
         sv.page("one")
         time.sleep(1)
         x, y, w, h = page()
-        t.ok("column out: a card beside it", x > 200 and y == 8 and x + w == 1192 and y + h == 752, (x, y, w, h))
+        t.ok("column out: a card beside it", x > 200 and y in (8, 52) and x + w == 1192 and y + h == 752, (x, y, w, h))
+        top = y  # under the row above the page, or a gap in without one
         sv.cmd({"do": "ui", "hides": True})
         time.sleep(1.5)
         p = sv.cmd({"do": "probe"})
         t.ok("the column is hidden", p.get("folded") and p.get("sideHides"), p.get("folded"))
         x, y, w, h = page()
         t.ok("hidden till the edge: still a card, a gap in from every side",
-             x == 8 and y == 8 and x + w == 1192 and y + h == 752, (x, y, w, h))
+             x == 8 and y == top and x + w == 1192 and y + h == 752, (x, y, w, h))
         sv.cmd({"do": "ui", "hides": False})
         time.sleep(1.5)
         sv.cmd({"do": "ui", "folded": True})
         time.sleep(1.5)
-        t.ok("⌘S with the column kept: edge to edge, as before", page() == (0, 0, 1200, 760), page())
+        x, y, w, h = page()
+        t.ok("⌘S with the column kept: the same card, a gap in from every side",
+             x == 8 and y == top and x + w == 1192 and y + h == 752, (x, y, w, h))
     finally:
         sv.finish()
     t.done()

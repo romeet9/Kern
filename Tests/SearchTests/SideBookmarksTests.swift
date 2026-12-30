@@ -122,7 +122,7 @@ final class SideBookmarksTests: XCTestCase {
 
         XCTAssertNil(SettingsIndex.item("bookmarks.sideFolders"), "no row of its own")
         let side = try XCTUnwrap(SettingsIndex.item("bookmarks.side"))
-        XCTAssertTrue(side.detail.contains("inline"), "the sidebar's own row says so")
+        XCTAssertTrue(SettingsIndex.find("inline").contains { $0.id == side.id }, "the sidebar's own row is found by it")
         let bookmarks = Bookmarks(file: "side-folders-\(getpid()).json")
         defer { bookmarks.retire() }
         XCTAssertNotNil(SideBookmarks.open(bookmarks, compact: false))

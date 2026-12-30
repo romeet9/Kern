@@ -220,7 +220,7 @@ final class ProxyTests: XCTestCase {
         XCTAssertNil(proxy.effective(for: mine, private: true), "a private tab, not let in")
         let own = URLSessionConfiguration.ephemeral
         ProxyNetwork.stamp(own)
-        XCTAssertTrue(own.proxyConfigurations.isEmpty, "Search's own requests")
+        XCTAssertTrue(own.proxyConfigurations.isEmpty, "Kern's own requests")
 
         let myStore = WKWebsiteDataStore(forIdentifier: UUID())
         let theirStore = WKWebsiteDataStore(forIdentifier: UUID())

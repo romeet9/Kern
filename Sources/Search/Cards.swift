@@ -265,7 +265,7 @@ struct SavedAddress: Identifiable, Equatable, Hashable, Codable, Sendable {
             guard let title = shown, !title.isEmpty else { return nil }
             let rest = [address.name, address.oneLine].filter { !$0.isEmpty && $0 != title }
             return MeCard.Offer(id: "saved-" + address.id, title: title,
-                                detail: (rest + ["Saved in Search"]).joined(separator: " · "), fields: fields)
+                                detail: (rest + ["Saved in Kern"]).joined(separator: " · "), fields: fields)
         }
         .prefix(4).map { $0 }
     }
@@ -342,8 +342,8 @@ final class MemoryShelf: CardShelf {
 /// presence) before it gives its data, so nothing in Search reads a number
 /// without Touch ID or the Mac's password, even by mistake.
 final class KeychainShelf: CardShelf {
-    private let cardService = "com.officecommun.search.cards"
-    private let addressService = "com.officecommun.search.addresses"
+    private let cardService = "io.github.romeet9.kern.cards"
+    private let addressService = "io.github.romeet9.kern.addresses"
 
     /// A copy built without Search's profile has no access group, and
     /// nowhere to keep a card.
@@ -400,7 +400,7 @@ final class KeychainShelf: CardShelf {
         guard let summary = try? JSONEncoder().encode(card) else { return nil }
         var item = base(cardService)
         item[kSecAttrAccount as String] = card.id
-        item[kSecAttrLabel as String] = Store.world.map { "Search card (\($0))" } ?? "Search card"
+        item[kSecAttrLabel as String] = Store.world.map { "Kern card (\($0))" } ?? "Kern card"
         item[kSecAttrGeneric as String] = summary
         item[kSecValueData as String] = data
         // Only ever behind the Mac's owner check, "when unlocked, this
@@ -440,7 +440,7 @@ final class KeychainShelf: CardShelf {
         if status == errSecSuccess { return true }
         guard status == errSecItemNotFound else { return false }
         query[kSecValueData as String] = data
-        query[kSecAttrLabel as String] = Store.world.map { "Search address (\($0))" } ?? "Search address"
+        query[kSecAttrLabel as String] = Store.world.map { "Kern address (\($0))" } ?? "Kern address"
         query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
     }

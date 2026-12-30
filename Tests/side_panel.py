@@ -260,12 +260,12 @@ def main():
             picture(f"{tag}across")
             ui(sidebar=True)
 
-            # The column folded away: still on the far side, edge to edge
-            # with the page, which fills the window folded (24 Nov 2026).
+            # The column folded away: still on the far side, a card with the
+            # same gap round it as the page, which is only wider.
             ui(folded=True)
             r = box()
-            t.ok(f"{kind}: folded, the panel stays, edge to edge", r == (w - WIDTH, 0, w, h), r)
-            t.ok(f"{kind}: folded, the page up to its hairline", max(x[2] for x in pages()) == w - WIDTH - 1, pages())
+            t.ok(f"{kind}: folded, the panel stays, a card", (r[0], r[2], r[3]) == (w - 8 - WIDTH, w - 8, h - 8), r)
+            t.ok(f"{kind}: folded, the page up to its gap", abs(max(x[2] for x in pages()) - (w - WIDTH - 16)) <= 1, pages())
             ui(folded=False)
 
             # The button again: it goes, and the page has its room back.

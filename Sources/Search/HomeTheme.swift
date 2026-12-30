@@ -22,10 +22,10 @@ enum HomeTheme: String, CaseIterable, Identifiable {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .off: return "Off"
-            case .solid: return "Solid colour"
+            case .off: return "None"
+            case .solid: return "Color"
             case .gradient: return "Gradient"
-            case .image: return "Image"
+            case .image: return "Picture"
             }
         }
         /// What choosing the family alone puts on the wall.

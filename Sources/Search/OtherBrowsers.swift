@@ -22,7 +22,7 @@ struct OtherBrowsers {
               url.host?.isEmpty == false, url.user == nil, url.password == nil else { return nil }
         var seen = Set<String>()
         let choices = installed().filter {
-            $0.id != Bundle.main.bundleIdentifier && !$0.id.hasPrefix("com.officecommun.search")
+            $0.id != Bundle.main.bundleIdentifier && !$0.id.hasPrefix("io.github.romeet9.kern")
                 && seen.insert($0.id).inserted
         }
         guard !choices.isEmpty else { return nil }

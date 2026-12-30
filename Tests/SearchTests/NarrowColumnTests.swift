@@ -289,17 +289,16 @@ final class NarrowColumnTests: XCTestCase {
     }
 
     /// Off, as it is unless turned on: the three doors stay together from
-    /// the row's first edge, 4 points apart, where they were before the
-    /// switch came (their ink at 22.2, 53.8 and 83.0 at every width).
-    func testBackForwardAndReloadStayAtTheRowsStartUnlessSpacedOut() async throws {
+    /// the row's far edge, 4 points apart.
+    func testBackForwardAndReloadStayAtTheRowsEndUnlessSpacedOut() async throws {
         let (prefs, host, window) = try narrowColumn()
         XCTAssertFalse(prefs.evenHelm, "not spaced out")
         for width: CGFloat in [120, 136, 152, 168, 175] {
             let middles = try await helmInk(host, window, prefs, width: width)
             XCTAssertEqual(middles.count, 3, "width \(Int(width)): back, forward and reload in the row under the lights")
             for (door, middle) in zip(0..., middles) {
-                XCTAssertEqual(middle, startMiddle(door), accuracy: 1.5,
-                               "width \(Int(width)): door \(door + 1) where it was, from the row's first edge")
+                XCTAssertEqual(middle, endMiddle(door, width: width), accuracy: 1.5,
+                               "width \(Int(width)): door \(door + 1) where it was, from the row's far edge")
             }
         }
     }
@@ -341,7 +340,7 @@ final class NarrowColumnTests: XCTestCase {
 
     /// Turned on in Settings with the column in sight, as it is usually set
     /// (the address in it under the doors, narrowing to icons left on, dark,
-    /// about 165 wide), the doors move from the row's start to their thirds
+    /// about 165 wide), the doors move from the row's end to their thirds
     /// (#2335). Drawn first with the switch off, then flipped as the
     /// Settings switch does, so a live flip is what is checked.
     func testTurnedOnWhileInSightTheDoorsMoveToTheirThirds() async throws {
@@ -354,7 +353,7 @@ final class NarrowColumnTests: XCTestCase {
             let off = try await helmInk(host, window, prefs, width: width)
             XCTAssertEqual(off.count, 3, "width \(Int(width)): back, forward and reload in the row under the lights")
             for (door, middle) in zip(0..., off) {
-                XCTAssertEqual(middle, startMiddle(door), accuracy: 1.5, "width \(Int(width)), off: door \(door + 1) from the row's first edge")
+                XCTAssertEqual(middle, endMiddle(door, width: width), accuracy: 1.5, "width \(Int(width)), off: door \(door + 1) from the row's far edge")
             }
             withAnimation(Motion.glide) { prefs.evenHelm = true }
             let on = try await helmInk(host, window, prefs, width: width)
@@ -372,7 +371,7 @@ final class NarrowColumnTests: XCTestCase {
     /// they'd go down, with nothing else in that row, they space out across
     /// it as they do across their own row under the lights (#2335). Drawn
     /// with the address in the column and dark, the switch flipped as
-    /// Settings does; from 176 up they stay at the row's start.
+    /// Settings does; from 176 up they stay at the row's end.
     func testInFullScreenTheDoorsSpaceOutAcrossTheTopRow() async throws {
         let (prefs, host, window) = try narrowColumn()
         let browser = try XCTUnwrap(browsers.last)
@@ -387,7 +386,7 @@ final class NarrowColumnTests: XCTestCase {
             let off = try await helmInk(host, window, prefs, width: width, band: 18...34)
             XCTAssertEqual(off.count, 3, "width \(Int(width)): back, forward and reload in the top row")
             for (door, middle) in zip(0..., off) {
-                XCTAssertEqual(middle, startMiddle(door), accuracy: 1.5, "width \(Int(width)), off: door \(door + 1) from the row's first edge")
+                XCTAssertEqual(middle, endMiddle(door, width: width), accuracy: 1.5, "width \(Int(width)), off: door \(door + 1) from the row's far edge")
             }
             withAnimation(Motion.glide) { prefs.evenHelm = true }
             let on = try await helmInk(host, window, prefs, width: width, band: 18...34)
@@ -403,7 +402,7 @@ final class NarrowColumnTests: XCTestCase {
             let on = try await helmInk(host, window, prefs, width: width, band: 18...34)
             XCTAssertEqual(on.count, 3, "width \(Int(width)): back, forward and reload in the top row")
             for (door, middle) in zip(0..., on) {
-                XCTAssertEqual(middle, startMiddle(door), accuracy: 1.5, "width \(Int(width)), full screen: door \(door + 1) still from the row's first edge")
+                XCTAssertEqual(middle, endMiddle(door, width: width), accuracy: 1.5, "width \(Int(width)), full screen: door \(door + 1) still from the row's far edge")
             }
         }
     }
@@ -506,7 +505,7 @@ final class NarrowColumnTests: XCTestCase {
         let turnedOn = try await reloads(width: 165, band: Metrics.strip + 4...Metrics.strip + 22) {
             withAnimation(Motion.glide) { prefs.evenHelm = true }
         }
-        XCTAssertTrue(between(turnedOn, startMiddle(2), spreadMiddle(2, width: 165)), "turned on in Settings: reload on its way, \(turnedOn)")
+        XCTAssertTrue(between(turnedOn, endMiddle(2, width: 165), spreadMiddle(2, width: 165)), "turned on in Settings: reload on its way, \(turnedOn)")
         XCTAssertEqual(turnedOn.last ?? 0, spreadMiddle(2, width: 165), accuracy: 1.5, "and there")
         browser.fullScreen = true
         for (from, to) in [(180, 165), (165, 180)] as [(CGFloat, CGFloat)] {
@@ -515,8 +514,8 @@ final class NarrowColumnTests: XCTestCase {
                 prefs.sideWidth = to
                 window.setFrame(NSRect(x: -20_000, y: -20_000, width: to, height: Self.height), display: false)
             }
-            let goes = to < 176 ? spreadMiddle(2, width: to) : startMiddle(2)
-            let was = from < 176 ? spreadMiddle(2, width: from) : startMiddle(2)
+            let goes = to < 176 ? spreadMiddle(2, width: to) : endMiddle(2, width: to)
+            let was = from < 176 ? spreadMiddle(2, width: from) : endMiddle(2, width: from)
             XCTAssertTrue(between(pulled, was, goes), "full screen, \(Int(from)) to \(Int(to)): reload on its way, \(pulled)")
             XCTAssertEqual(pulled.last ?? 0, goes, accuracy: 1.5, "full screen, \(Int(to)): and there")
         }
@@ -570,7 +569,7 @@ final class NarrowColumnTests: XCTestCase {
         prefs.addressPlace = .side
         prefs.sideIcons = true
         XCTAssertFalse(SettingsIndex.applies(line, prefs), "not with icons only")
-        XCTAssertEqual(SettingsIndex.needs(line, prefs), "Only with titles in the column and two or more of back, forward and reload in it",
+        XCTAssertEqual(SettingsIndex.needs(line, prefs), "Only with two or more of back, forward and reload in the sidebar",
                        "dimmed, it says why")
     }
 
@@ -663,9 +662,9 @@ final class NarrowColumnTests: XCTestCase {
     }
 
     /// Where door `door` (from 0) sits together with the others from the
-    /// row's first edge: 26 points each, 4 apart.
-    private func startMiddle(_ door: Int) -> CGFloat {
-        10 + 13 + CGFloat(door) * 30
+    /// row's far edge: 26 points each, 4 apart.
+    private func endMiddle(_ door: Int, width: CGFloat) -> CGFloat {
+        width - 10 - 13 - CGFloat(2 - door) * 30
     }
 
     /// The views catching right-clicks on the doors in the column's top two

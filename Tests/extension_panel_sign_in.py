@@ -370,8 +370,8 @@ def main(provider=None, check_flow=None):
         server.ungranted_requests = server.redirect_requests = server.credentialed_requests = 0
         folder = Path(tmp, "extension")
         write_fixture(folder, site, website)
-        app = Path(tmp, "Search.app")
-        bundle = "com.officecommun.search." + name
+        app = Path(tmp, "Kern.app")
+        bundle = "io.github.romeet9.kern." + name
         shutil.copytree(args.app, app, symlinks=True)
         subprocess.run(["/usr/libexec/PlistBuddy", "-c", f"Set :CFBundleIdentifier {bundle}", str(app / "Contents/Info.plist")], check=True)
         (app / "Contents/embedded.provisionprofile").unlink(missing_ok=True)

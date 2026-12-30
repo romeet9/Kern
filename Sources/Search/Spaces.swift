@@ -1226,12 +1226,13 @@ extension Browser {
 
     /// The space's gradient, or none to go back to its colour. One that
     /// can't be drawn (fewer than two colours) is none.
-    func setSpaceGradient(_ id: UUID, to gradient: SpaceGradient?) {
+    func setSpaceGradient(_ id: UUID, to gradient: SpaceGradient?, saving: Bool = true) {
         guard let at = spaces.firstIndex(where: { $0.id == id }) else { return }
         let gradient = gradient.flatMap { $0.usable ? $0 : nil }
-        guard spaces[at].gradient != gradient else { return }
-        spaces[at].gradient = gradient
-        Spaces.write(spaces, profile: profileID)
+        // A colour being carried round the picker's field is written once,
+        // when it is let go.
+        if spaces[at].gradient != gradient { spaces[at].gradient = gradient } else if !saving { return }
+        if saving { Spaces.write(spaces, profile: profileID) }
     }
 
     /// How strongly the space's colour or gradient washes the chrome.
@@ -1301,7 +1302,7 @@ extension Browser {
         guard let space = spaces.first(where: { $0.id == id }) else { return }
         if id == Space.firstID, !shared {
             Ask.tell("“\(space.name)” Stays Signed In",
-                     detail: "It is the first space, where Search keeps the sign-ins it had before spaces. Make a space of its own to start signed out, with its own cookies.")
+                     detail: "It is the first space, where Kern keeps the sign-ins it had before spaces. Make a space of its own to start signed out, with its own cookies.")
             return
         }
         guard Spaces.ownsStore(id) != !shared else { return }
@@ -1452,6 +1453,8 @@ struct SpaceDot: View {
     @State private var naming = 0
     /// Its name beside it after a switch; off where something else says it.
     var names: Bool
+    /// In the pill with its colour (SpacePill): no ground of its own.
+    var bare: Bool
 
     private struct PendingName {
         let id: UUID
@@ -1465,7 +1468,8 @@ struct SpaceDot: View {
     /// takes its place: long enough to be read, not to hold up the next.
     private static let nameMin: TimeInterval = 0.25
 
-    init(browser: Browser, names: Bool = true) {
+    init(browser: Browser, names: Bool = true, bare: Bool = false) {
+        self.bare = bare
         self.browser = browser
         self.offset = browser.spaceSwipeOffset
         self.names = names
@@ -1558,7 +1562,7 @@ struct SpaceDot: View {
                     Image(systemName: icon.symbol)
                         .font(.system(size: 12, weight: .medium))
                         // Hovered and at rest as the doors beside it are (Door, idea 1034).
-                        .foregroundStyle(icon.tint ?? (hovering ? Palette.ink.opacity(0.7) : greys.muted))
+                        .foregroundStyle(bare ? Palette.ink.opacity(hovering ? 1 : 0.8) : icon.tint ?? (hovering ? Palette.ink.opacity(0.7) : greys.muted))
                         // The way the tabs go: sideways in the column; in the
                         // bar across the top, up for the next space, down
                         // going back.
@@ -1571,7 +1575,7 @@ struct SpaceDot: View {
                 // A coloured space's dot sits on a wash of its colour, enough
                 // to tell spaces apart at the edge of the eye.
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(tint.map { $0.opacity(hovering ? 0.24 : 0.14) } ?? (hovering ? greys.hover : .clear))
+                    .fill(bare ? .clear : tint.map { $0.opacity(hovering ? 0.24 : 0.14) } ?? (hovering ? greys.hover : .clear))
             )
             .contentShape(Rectangle())
         }
@@ -2720,7 +2724,7 @@ enum Ask {
     static func newBookmark(title: String, address: String, invalid: Bool, then: @escaping (String, String) -> Void) {
         let alert = NSAlert()
         alert.messageText = "New Bookmark"
-        if invalid { alert.informativeText = "Enter an address Search can open, such as https://example.com." }
+        if invalid { alert.informativeText = "Enter an address Kern can open, such as https://example.com." }
 
         let nameField = NSTextField(frame: NSRect(x: 0, y: 32, width: 260, height: 24))
         nameField.placeholderString = "Name (optional)"

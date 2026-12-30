@@ -296,7 +296,8 @@ struct SiteStylesControl: View {
                 .fixedSize()
             }
             // Always on since 27 Nov 2026: no switch, only the sites to undo.
-            if styles.hosts.isEmpty { Always() }
+            // One is made from the page itself.
+            if styles.hosts.isEmpty { Text("None yet").font(.system(size: 13)).foregroundStyle(Palette.muted) }
         }
     }
 }

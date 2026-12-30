@@ -15,7 +15,7 @@ final class SwitchOfferLabelTests: XCTestCase {
         let rows = [
             Suggestion(key: "notes", title: "example.com", url: page, kind: .open, tab: first),
             Suggestion(key: "notes", title: "example.com", url: page, kind: .open, tab: second),
-            Suggestion(key: "notes", title: "Search", url: engine, kind: .search)
+            Suggestion(key: "notes", title: "Kern", url: engine, kind: .search)
         ]
         XCTAssertEqual(Set(rows.map(\.id)).count, rows.count)
         XCTAssertEqual(Suggestion(key: "New title", title: "example.com", url: page, kind: .open, tab: first).id, rows[0].id)

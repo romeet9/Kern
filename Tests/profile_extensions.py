@@ -12,14 +12,14 @@ from pathlib import Path
 import split_view as sv
 
 sv.use("profile-ext")
-bundle = "com.officecommun.search.profileprobe." + uuid.uuid4().hex
+bundle = "io.github.romeet9.kern.profileprobe." + uuid.uuid4().hex
 work = sv.ROOT / "build" / bundle
 fixture = work / "fixture"
 setting = "profiles.extensions"
 
 
 def copy_app():
-    app = work / "Search.app"
+    app = work / "Kern.app"
     shutil.copytree(sv.APP, app, symlinks=True)
     subprocess.run(["/usr/libexec/PlistBuddy", "-c", f"Set :CFBundleIdentifier {bundle}",
                     str(app / "Contents/Info.plist")], check=True)

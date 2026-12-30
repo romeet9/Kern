@@ -2,7 +2,7 @@
 """Compare a signed-in Markdown link in packaged Search with its raw view.
 
 After ./build.sh debug, run python3 -B Tests/remote_markdown.py. Optionally
-pass --control-app /path/to/upstream/Search.app to capture the same navigation
+pass --control-app /path/to/upstream/Kern.app to capture the same navigation
 with the setting on in an unmodified build. Uses hidden, disposable profiles.
 """
 import argparse

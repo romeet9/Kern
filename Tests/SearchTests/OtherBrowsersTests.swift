@@ -79,7 +79,7 @@ final class OtherBrowsersTests: XCTestCase {
         _ = NSApplication.shared
         let tab = Tab()
         let url = try XCTUnwrap(URL(string: "http://example.com:8080/a%20b?x=1#c"))
-        let ours = app("Search", "com.officecommun.search")
+        let ours = app("Kern", "io.github.romeet9.kern")
         let safari = app("Safari", "com.apple.Safari")
         let firefox = app("Firefox", "org.mozilla.firefox")
         XCTAssertNil(OtherBrowsers(url, from: tab, enabled: true) { [ours] })

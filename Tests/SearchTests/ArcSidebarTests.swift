@@ -95,15 +95,17 @@ final class ArcSidebarTests: XCTestCase {
         }
     }
 
-    func testThreeSixAndNineUseFullRowsOfThreeWithoutGrowingTaller() {
-        for count in [3, 6, 9] {
+    func testThreeFillTheirRowAndMoreThanFourKeepTheirSize() {
+        let gap = MacLook.pinGap
+        for (count, columns) in [(3, 3), (4, 4), (6, 4), (9, 4)] {
             let cells = SideBar.arcPinCells(count, room: 212, size: .compact)
+            let width = (212 + gap) / CGFloat(columns) - gap
             XCTAssertEqual(cells.count, count)
             for (i, cell) in cells.enumerated() {
-                XCTAssertEqual(cell.width, 196.0 / 3, accuracy: 0.001)
-                XCTAssertEqual(cell.height, 47)
-                XCTAssertEqual(cell.minX, CGFloat(i % 3) * (196.0 / 3 + 8), accuracy: 0.001)
-                XCTAssertEqual(cell.minY, CGFloat(i / 3) * 55)
+                XCTAssertEqual(cell.width, width, accuracy: 0.001)
+                XCTAssertEqual(cell.height, MacLook.pin)
+                XCTAssertEqual(cell.minX, CGFloat(i % columns) * (width + gap), accuracy: 0.001)
+                XCTAssertEqual(cell.minY, CGFloat(i / columns) * (MacLook.pin + gap))
             }
         }
     }

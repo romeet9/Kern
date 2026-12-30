@@ -19,7 +19,7 @@ enum FloatStyle: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .search: return "Search's window"
+        case .search: return "Kern's window"
         case .system: return "Picture in picture"
         }
     }

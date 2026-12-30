@@ -4387,7 +4387,7 @@ return { rows };
             return;
         enabled = requested;
         // The overflow flag stays for the next drain.
-        pending = pending.filter(({method}) => method.startsWith("Search.") || enabled.has(method.split(".")[0]));
+        pending = pending.filter(({method}) => method.startsWith("Kern.") || enabled.has(method.split(".")[0]));
     }
 
     function targetDescription(target) {

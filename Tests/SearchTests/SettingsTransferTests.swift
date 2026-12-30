@@ -12,7 +12,7 @@ final class SettingsTransferTests: XCTestCase {
     }
 
     func testSettingsFileRoundTrip() throws {
-        let file = try makeFolder().appendingPathComponent("Search Settings.json")
+        let file = try makeFolder().appendingPathComponent("Kern Settings.json")
         let sent = SettingsTransfer(look: "dark", sidebar: false, showsGroupColourBelowTabs: true, newTabPosition: "next",
                                     groupsCommandLinks: true, blocksAdsAndTrackers: true, usesCustomFilters: true,
                                     customFilters: "example.com##.ad",

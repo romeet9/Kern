@@ -21,9 +21,6 @@ import Foundation
 enum DuskColours {
     /// Where the engine goes in the page script (Dusk.script).
     static let slot = "/*COLOURS*/"
-    /// Where the engine learns whether pages are on the glass.
-    static let glassSlot = "/*GLASSPAGES*/false"
-
     /// A function of the page script's, called once per page with the
     /// document and the page script's own sheets, which aren't the page's.
     /// Nil where the browser can't do relative colours.
@@ -36,13 +33,6 @@ enum DuskColours {
       var curve = function (to, a) {
         return function (v) { return 'oklch(from ' + v + ' calc(' + to + ' + (l - (' + to + ')) * var(--office-dusk-keep, 0)) c h / ' + (a || 'alpha') + ')'; };
       };
-      // Pages on the glass (Glass.swift): a ground that was white or nearly
-      // goes clear rather than dark, as Dark Reader with Zen Internet does
-      // in Zen, so the glass shows where the site had its paper. Darker or
-      // coloured grounds still go dark; an icon painted through a mask, and
-      // anything laid over a picture, keep theirs.
-      var glass = /*GLASSPAGES*/false;
-      var clearing = glass ? 'calc(alpha * max(var(--office-dusk-mask, 0), var(--office-dusk-keep, 0), clamp(0, (0.93 - l) * 20, 1)))' : null;
       // Writing: dark goes light, light stays light. Black lands at 0.87.
       var fg = 'max(0.25 + l * 0.75, 0.87 - l * 0.5)';
       // A ground: light goes dark, dark stays dark. White lands at 0.2. A
@@ -53,7 +43,7 @@ enum DuskColours {
       // any rule that gives a mask, turns its ground into writing, whichever
       // rule the colour came from.
       var bg = 'min(l, min(l * 0.8, 0.6 - l * 0.4) + c * 1.2)';
-      var BG = curve('(' + bg + ' + (' + fg + ' - ' + bg + ') * var(--office-dusk-mask, 0))', clearing);
+      var BG = curve('(' + bg + ' + (' + fg + ' - ' + bg + ') * var(--office-dusk-mask, 0))');
       var FG = curve(fg);
       // A line: between the two, so a border still shows on its ground.
       var LINE = curve('min(l * 0.9, 0.75 - l * 0.45)');
@@ -132,8 +122,26 @@ enum DuskColours {
       // One rule's colours, twinned. `always`: important whatever the
       // original was, for a style attribute, which beats any sheet. `base`:
       // the address of the sheet it was written in.
+      // `muted`: whether the last rule twinned has a colour the CSSOM won't
+      // tell at all. A shorthand with a var() in it and one of its longhands
+      // written after (`background: var(--card); background-repeat:
+      // no-repeat`) reads as nothing, whole or in part. What such a rule
+      // colours is read off its elements (see hush and paint).
+      var muted = false;
+      var holds = function (p) {
+        if (p === 'background-color' || p === 'background-image') return ['background'];
+        var side = /^border-(top|right|bottom|left|block|inline)(-start|-end)?-color$/.exec(p);
+        if (side) return ['border', 'border-color', 'border-' + side[1], 'border-' + side[1] + '-color'];
+        if (p === 'outline-color') return ['outline'];
+        return null;
+      };
+      var untold = function (style, p) {
+        var by = holds(p);
+        return !!by && !by.some(function (s) { return style.getPropertyValue(s); });
+      };
       var twin = function (style, always, base) {
         var out = '', pending = false;
+        muted = false;
         var mask = (style.getPropertyValue('-webkit-mask-image') || style.getPropertyValue('mask-image') || '').trim();
         if (mask && !/^none$/i.test(mask)) out += '--office-dusk-mask:1;';
         for (var i = 0; i < style.length; i++) {
@@ -141,6 +149,7 @@ enum DuskColours {
           var v;
           if (p === 'background-image') {
             v = style.getPropertyValue(p).trim();
+            if (!v && untold(style, p)) muted = true;
             var dark = v.indexOf('gradient(') >= 0 && gradient(v, base);
             if (dark) out += p + ':' + dark + (always || style.getPropertyPriority(p) ? ' !important;' : ';');
             continue;
@@ -155,7 +164,7 @@ enum DuskColours {
           }
           if (!make) continue;
           v = style.getPropertyValue(p).trim();
-          if (!v) { pending = true; continue; }
+          if (!v) { pending = true; if (untold(style, p)) muted = true; continue; }
           if (leave.test(v) || v.indexOf('url(') >= 0 || v.indexOf('gradient(') >= 0) continue;
           out += p + ':' + make(v) + (always || style.getPropertyPriority(p) ? ' !important;' : ';');
         }
@@ -163,12 +172,34 @@ enum DuskColours {
           for (var s in shorthands) {
             var whole = style.getPropertyValue(s);
             if (!whole || whole.indexOf('var(') < 0) continue;
+            // A gradient with a var() in it hides its longhand as well.
+            if (s === 'background' && whole.indexOf('gradient(') >= 0) {
+              var drawn = gradient(layers(whole).map(function (layer) {
+                return words(layer).filter(function (w) { return isGradient(w) || called(w) === 'url'; })[0] || 'none';
+              }).join(','), base);
+              if (drawn) out += 'background-image:' + drawn + (always || style.getPropertyPriority(s) ? ' !important;' : ';');
+            }
             var c = inShorthand(whole);
             if (c) out += shorthands[s][0] + ':' + shorthands[s][1](c) + (always || style.getPropertyPriority(s) ? ' !important;' : ';');
           }
         }
         return out;
       };
+
+      // The elements whose rules won't tell (see muted), by selector: one
+      // with something written before or after it by its own.
+      var hushed = {}, hushes = '';
+      var hush = function (selector) {
+        layers(selector).forEach(function (one) {
+          one = one.replace(/::?(before|after)\b/g, '').trim() || '*';
+          if (hushed[one] || one.indexOf('::') >= 0 || one.indexOf('&') >= 0) return;
+          try { doc.querySelector(one); } catch (e) { return; }
+          hushed[one] = true;
+          hushes += (hushes ? ',' : '') + one;
+        });
+      };
+      // Whether paint has anything to do on this page.
+      var paints = function () { return unreadable || !!hushes; };
 
       // A list of rules, twinned, with every group they sit in kept around
       // them: a twin must match only where its original does, and in a
@@ -179,6 +210,7 @@ enum DuskColours {
           var r = list[i], inner;
           if (r instanceof CSSStyleRule) {
             var own = twin(r.style, false, base);
+            if (muted) hush(r.selectorText);
             inner = r.cssRules && r.cssRules.length ? rules(r.cssRules, base) : '';
             if (own || inner) out += r.selectorText + '{' + own + inner + '}';
           } else if (r instanceof CSSImportRule) {
@@ -260,6 +292,8 @@ enum DuskColours {
       var took = { twins: 0, paint: 0, paints: 0, markups: 0, refreshes: 0, paintRead: 0, paintWrite: 0, painted: 0 };
 
       var mine = new Set([ground, marks, still].concat(others));
+      // The sheets that couldn't be read, once each.
+      var blind = new WeakSet();
       // The document, and every open shadow root in it. A shadow root's
       // sheets style only what is inside it, and the document's twins don't
       // reach in there either: each root gets twins of its own, beside its
@@ -288,11 +322,19 @@ enum DuskColours {
         }
         var list = null;
         try { list = s.cssRules; } catch (e) {}
-        if (!list) { unreadable = true; return t; }
+        if (!list) {
+          unreadable = true;
+          // Only now in: whatever it colours on the page already was read
+          // without it.
+          if (!blind.has(s)) { blind.add(s); if (showing && doc.body) again([doc.body]); }
+          return t;
+        }
         if (list.length === t.count) return t;
         t.count = list.length;
         var start = performance.now();
+        var before = hushes;
         var text = rules(list, s.href);
+        if (hushes !== before && showing && doc.body) again([doc.body]);
         spent += performance.now() - start;
         took.twins += performance.now() - start;
         var media = s.media && s.media.mediaText;
@@ -323,6 +365,11 @@ enum DuskColours {
       // fill and stroke are an SVG's: an HTML element reports the black
       // they start as, which is no colour of its own.
       var htmlSides = sides.filter(function (side) { return side[0] !== 'fill' && side[0] !== 'stroke'; });
+      // What a rule writes before and after an element, which nothing but
+      // its computed style tells of.
+      var beside = [['color', 'color', FG, null, 'bfg', '::before'], ['backgroundColor', 'background-color', BG, null, 'bbg', '::before'],
+                    ['color', 'color', FG, null, 'afg', '::after'], ['backgroundColor', 'background-color', BG, null, 'abg', '::after']];
+      var hint = 'ph';
       var inherited = { color: true, fill: true, stroke: true };
       // A frame keeps the scheme it had: one whose document's scheme isn't
       // its frame's is given an opaque canvas, and a light frame inside a
@@ -333,9 +380,14 @@ enum DuskColours {
         // What paint finds, one rule a part, written once: the colour itself
         // sits on the element (see paint). Two ids nobody has, so a rule of
         // the unread sheet's with !important and a longer selector can't win.
-        + sides.map(function (side) {
-          return '[' + PAINT + '~="' + side[4] + '"]:not(#office-dusk):not(#office-dusk){' + side[1] + ':var(--office-dusk-' + side[4] + ') !important}';
-        }).join('');
+        + sides.concat(beside).map(function (side) {
+          return '[' + PAINT + '~="' + side[4] + '"]:not(#office-dusk):not(#office-dusk)' + (side[5] || '') + '{' + side[1] + ':var(--office-dusk-' + side[4] + ') !important}';
+        }).join('')
+        + '[' + PAINT + '~="bi"]:not(#office-dusk):not(#office-dusk){background-image:var(--office-dusk-bi) !important}'
+        + '[' + PAINT + '~="bbi"]:not(#office-dusk):not(#office-dusk)::before{background-image:var(--office-dusk-bbi) !important}'
+        + '[' + PAINT + '~="abi"]:not(#office-dusk):not(#office-dusk)::after{background-image:var(--office-dusk-abi) !important}'
+        // A field's hint can't be read at all: it goes by the field's writing.
+        + '[' + PAINT + '~="' + hint + '"]:not(#office-dusk):not(#office-dusk)::placeholder{color:color-mix(in srgb, currentcolor 62%, transparent) !important}';
       // What the ground says as of the last time it was written whole, and
       // nothing once a rule has been put in after (see marker).
       var given = {}, grounded = null;
@@ -420,7 +472,7 @@ enum DuskColours {
         return v && v.indexOf('oklch(') !== 0 && v !== 'transparent' && v !== 'none' && !/^rgba\(.*,\s*0\)$/.test(v) && !/^url\(/.test(v);
       };
       var paint = function (tops) {
-        if (!unreadable) return;
+        if (!paints()) return;
         // Read with the twins in place, always.
         back();
         var t = performance.now(), writing = 0;
@@ -430,22 +482,42 @@ enum DuskColours {
           // Inside another of the batch, it is read with that one.
           if (tops.some(function (other) { return other !== top && other.contains && other.contains(top); })) return;
           // The root too: a site colours it as often as the body.
-          if (top === doc.body) all.push(doc.documentElement);
-          if (top.nodeType === 1) all.push(top);
-          all.push.apply(all, top.querySelectorAll('*'));
+          // With every sheet read, only what a rule wouldn't tell of.
+          var some = unreadable ? '*' : hushes;
+          if (top === doc.body && doc.documentElement.matches(some)) all.push(doc.documentElement);
+          if (top.nodeType === 1 && top.matches(some)) all.push(top);
+          all.push.apply(all, top.querySelectorAll(some));
         });
         // A colour the same as the parent's may be inherited, or a rule's of
         // its own, as a link coloured like the writing around it. It's read
         // again once the parent is written, and taken if it hasn't followed.
         var read = function (el, list, found, unsure) {
           var mine = getComputedStyle(el), parent = el.parentElement && getComputedStyle(el.parentElement);
-          var parts = [], later = [];
+          var parts = [], later = [], drawn = {};
           list.forEach(function (side) {
+            var from = mine, above = parent;
+            if (side[5]) {
+              from = drawn[side[5]] = drawn[side[5]] || getComputedStyle(el, side[5]);
+              if (from.content === 'none' || from.content === 'normal') return;
+              above = mine;
+            }
             if (side[3] && parseFloat(mine[side[3]]) === 0) return;
-            var v = mine[side[0]];
+            var v = from[side[0]];
             if (!untwinned(v)) return;
-            if (inherited[side[0]] && parent && parent[side[0]] === v) later.push(side);
-            else parts.push([side[4], side[2](v)]);
+            // An icon drawn through a mask: its ground is its writing.
+            var masked = side[0] === 'backgroundColor' && (from.webkitMaskImage || from.maskImage || 'none') !== 'none';
+            if (inherited[side[0]] && above && above[side[0]] === v) later.push(side);
+            else parts.push([side[4], (masked ? FG : side[2])(v)]);
+          });
+          var has = ' ' + (el.getAttribute(PAINT) || '') + ' ';
+          if (el.placeholder && has.indexOf(' ' + hint + ' ') < 0) parts.push([hint, '1']);
+          // A gradient of the sheet's, once: a twin's says oklch.
+          [[mine, 'bi'], [drawn['::before'], 'bbi'], [drawn['::after'], 'abi']].forEach(function (one) {
+            if (!one[0] || one[0] !== mine && /^(none|normal)$/.test(one[0].content)) return;
+            var image = one[0].backgroundImage;
+            if (image.indexOf('gradient(') < 0 || image.indexOf('oklch(') >= 0 || has.indexOf(' ' + one[1] + ' ') >= 0) return;
+            var turned = gradient(image);
+            if (turned && turned !== image) parts.push([one[1], turned]);
           });
           if (parts.length) found.push([el, parts]);
           if (later.length) unsure.push([el, later]);
@@ -464,7 +536,9 @@ enum DuskColours {
         };
         var todo = [], painted = 0;
         all.forEach(function (el) {
-          if (!skip[el.tagName] && !el.hasAttribute('data-office-dusk-style')) todo.push([el, el instanceof SVGElement ? sides : htmlSides]);
+          // One with colours in its style attribute too: those are twinned
+          // by now, and read as such; the rest of it is the sheet's.
+          if (!skip[el.tagName]) todo.push([el, el instanceof SVGElement ? sides : htmlSides.concat(beside)]);
         });
         for (var round = 0; todo.length && round < 8; round++) {
           var found = [], unsure = [];
@@ -481,7 +555,10 @@ enum DuskColours {
         spent += performance.now() - t;
         took.paint += performance.now() - t;
         took.paints++;
+        cost = performance.now() - t;
       };
+      // What the last painting took, for how soon the next may come.
+      var cost = 0;
       var skip = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1, HEAD: 1, LINK: 1, META: 1, TITLE: 1, BR: 1 };
 
       // A logo or an icon drawn dark on nothing: invisible on a dark ground.
@@ -565,7 +642,7 @@ enum DuskColours {
       var adopt = function (sr) {
         rooted.add(sr);
         roots.push(sr);
-        if (awake) watch(sr);
+        if (awake || observers.size) watch(sr);
         markups(sr);
         shadows(sr);
       };
@@ -654,7 +731,7 @@ enum DuskColours {
         awake = true;
         roots.forEach(watch);
         ticker = setInterval(function () {
-          if (performance.now() > until) return rest();
+          if (performance.now() > until) return paints() ? doze() : rest();
           if (!showing) return;
           roots.slice().forEach(shadows);
           refresh();
@@ -668,6 +745,15 @@ enum DuskColours {
       };
       var rest = function () {
         unwatch();
+        prune();
+      };
+      // With a sheet that can't be read, what the page adds or changes has
+      // no twin waiting for it: a feed scrolled a minute after it loaded
+      // brought white cards into a dark page, and black writing. So such a
+      // page is watched for its life, without the look round every second.
+      var doze = function () {
+        awake = false;
+        clearInterval(ticker);
         prune();
       };
 
@@ -694,8 +780,14 @@ enum DuskColours {
         var sheets = false;
         records.forEach(function (r) {
           if (r.type === 'attributes') {
-            if (r.attributeName === 'style') markStyle(r.target);
-            else noteLegacy(r.target);
+            if (r.attributeName === 'style') {
+              markStyle(r.target);
+              if (paints() && lost(r.target)) again([r.target]);
+            } else if (r.attributeName === 'class') {
+              // Its colours may be other ones now, and only its computed
+              // style knows. A readable sheet's twin follows by itself.
+              if (paints() && showing) again([r.target]);
+            } else noteLegacy(r.target);
             return;
           }
           var node = r.target;
@@ -745,27 +837,53 @@ enum DuskColours {
         });
         queued = [];
         batch.forEach(function (n) { markups(n); if (started) shadows(n); });
-        if (showing && unreadable) { toPaint.push.apply(toPaint, batch); paintSoon(); }
+        if (showing && paints() && batch.length) {
+          toPaint.push.apply(toPaint, batch);
+          // Before it is drawn, where painting is quick: no white card is
+          // seen on its way to dark.
+          if (cost < 6 && !paintTimer) paintNow(); else paintSoon();
+        }
       };
       // Painting reads every new element's colours, which has the page's
       // style worked out first; on a page that changes its own style all the
       // time that is 50 ms a read. So it waits a little and takes what came
       // meanwhile in one go: the twins have what the readable sheets colour
       // at once, and only what an unreadable one colours waits.
-      var toPaint = [], paintTimer = 0;
+      var toPaint = [], stale = [], paintTimer = 0;
+      var paintNow = function () {
+        var here = function (n) { return n.isConnected; };
+        var batch = toPaint.filter(here), old = Array.from(new Set(stale)).filter(here);
+        toPaint = [];
+        stale = [];
+        if (!showing || !batch.length && !old.length) return;
+        if (!old.length) return paint(batch);
+        // Painted before: our colour is taken off first, or it would be read
+        // back for the site's. Nothing is drawn in between.
+        quietly(function () {
+          old.forEach(function (top) {
+            top.removeAttribute(PAINT);
+            top.querySelectorAll('[' + PAINT + ']').forEach(function (el) { el.removeAttribute(PAINT); });
+          });
+          paint(batch.concat(old));
+        });
+      };
+      // A page slow to paint is painted less often: a tenth of its time.
       var paintSoon = function () {
         if (paintTimer) return;
-        paintTimer = setTimeout(function () {
-          paintTimer = 0;
-          var batch = toPaint.filter(function (n) { return n.isConnected; });
-          toPaint = [];
-          if (showing && batch.length) paint(batch);
-        }, 300);
+        paintTimer = setTimeout(function () { paintTimer = 0; paintNow(); }, Math.max(300, cost * 10));
+      };
+      // To be read afresh, with everything in it.
+      var again = function (els) { stale.push.apply(stale, els); paintSoon(); };
+      // Our colours went with a style attribute the site wrote anew: the
+      // mark that says there are some would leave it with none at all.
+      var lost = function (el) {
+        var keys = el.getAttribute(PAINT);
+        return !!keys && keys.split(' ').some(function (k) { return !el.style.getPropertyValue('--office-dusk-' + k); });
       };
       var watch = function (root) {
-        var o = new MutationObserver(changed);
+        var o = observers.get(root) || new MutationObserver(changed);
         o.observe(root, { childList: true, subtree: true, characterData: true,
-                          attributes: true, attributeFilter: ['style', 'bgcolor', 'text', 'color', 'fill', 'stroke'] });
+                          attributes: true, attributeFilter: ['style', 'class', 'bgcolor', 'text', 'color', 'fill', 'stroke'] });
         observers.set(root, o);
       };
 

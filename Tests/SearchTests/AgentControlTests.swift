@@ -223,7 +223,7 @@ final class AgentControlTests: XCTestCase {
 
     func testClientNames() {
         XCTAssertEqual(AgentRules.clientName("Claude Code"), "Claude Code")
-        XCTAssertEqual(AgentRules.clientName("“Search” wants\nto"), "Search wantsto")
+        XCTAssertEqual(AgentRules.clientName("“Kern” wants\nto"), "Kern wantsto")
         XCTAssertEqual(AgentRules.clientName(""), "A program")
         XCTAssertEqual(AgentRules.clientName(nil), "A program")
         XCTAssertEqual(AgentRules.clientName(String(repeating: "x", count: 200)).count, 40)
@@ -295,9 +295,6 @@ final class AgentControlTests: XCTestCase {
         let wrong = try await run(web, PageScripts.touch(key: "__test", snap: 2, index: index, how: "verify", text: "guess", replace: true))
         XCTAssertEqual(wrong["verified"] as? Bool, false)
         XCTAssertNil(wrong["holds"])
-        // And where a picture must be blacked out: the five fields.
-        let boxes = try await run(web, PageScripts.secrets)
-        XCTAssertEqual((boxes["boxes"] as? [[Double]])?.count, 5)
     }
 
     // The outline an agent reads (outline_page, actions that look): a link's
@@ -402,7 +399,7 @@ final class AgentControlTests: XCTestCase {
         XCTAssertEqual(lstat(dir, &info), 0)
         XCTAssertEqual(info.st_mode & S_IFMT, S_IFDIR)
         XCTAssertEqual(info.st_mode & 0o777, 0o700, "the folder only this user can open")
-        XCTAssertTrue(path.hasPrefix(Store.folder.path), "in Search's own folder")
+        XCTAssertTrue(path.hasPrefix(Store.folder.path), "in Kern's own folder")
         let now = umask(0o022)
         umask(now)
         XCTAssertEqual(now, mask, "the process's umask is left alone")
@@ -459,15 +456,13 @@ final class AgentControlTests: XCTestCase {
             ['c0', 'c1', 'c2', 'c3'].forEach(function (id) { document.getElementById(id).removeAttribute('autocomplete'); });
             JSON.stringify([ok, coded, document.getElementById('c1').value]);
             """, contentWorld: Web.world) as? String
-        XCTAssertEqual(filled, #"[true,true,"8"]"#, "Search filled the password and the code")
+        XCTAssertEqual(filled, #"[true,true,"8"]"#, "Kern filled the password and the code")
         let read = try await run(web, PageScripts.read(key: "__test", snap: 1, most: 50, longest: 5000, text: true))
         let all = String(data: try JSONSerialization.data(withJSONObject: read), encoding: .utf8) ?? ""
         for secret in ["filled-pw-1", "typed-pw-2", "\"value\":\"4\"", "\"value\":\"8\"", "\"value\":\"3\"", "\"value\":\"1\""] {
             XCTAssertFalse(all.contains(secret), "\(secret) left the page")
         }
-        XCTAssertTrue(all.contains("ada@example.test"), "the name Search filled is not a secret")
-        let boxes = try await run(web, PageScripts.secrets)
-        XCTAssertEqual((boxes["boxes"] as? [[Double]])?.count, 6, "the password, the four cells and the later one")
+        XCTAssertTrue(all.contains("ada@example.test"), "the name Kern filled is not a secret")
     }
 
     // A "show password" that swaps a box for a new one holding its value:
@@ -516,62 +511,6 @@ final class AgentControlTests: XCTestCase {
         for secret in ["551177", "typed-pw-9"] {
             XCTAssertFalse(all.contains(secret), "\(secret) left the page after its box was swapped")
         }
-    }
-
-    // M2: whatever can't be read is blacked out of a picture.
-    func testPicturesBlackOutWhatCantBeRead() async throws {
-        let web = try await page("""
-            <!doctype html><title>frames</title>
-            <iframe srcdoc="<p>same origin</p>" style="width:200px;height:100px"></iframe>
-            <iframe src="https://elsewhere.invalid/" style="width:200px;height:100px"></iframe>
-            <embed type="text/plain" style="width:100px;height:50px">
-            <closed-thing style="display:block;width:120px;height:40px"></closed-thing>
-            <script>customElements.define('closed-thing', class extends HTMLElement {
-              constructor() { super(); this.attachShadow({ mode: 'closed' }).innerHTML = '<input value="4242">'; } });</script>
-            <open-thing style="display:block;width:120px;height:40px"></open-thing>
-            <script>customElements.define('open-thing', class extends HTMLElement {
-              constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = '<input type=password value="x">'; } });</script>
-            <p>Plain <input value="shown"></p>
-            """)
-        defer { web.removeFromSuperview() }
-        let boxes = try await run(web, PageScripts.secrets)
-        // Two frames, the embed, the closed root's host, the open root's password.
-        XCTAssertEqual((boxes["boxes"] as? [[Double]])?.count, 5, "\(boxes)")
-    }
-
-    // Low 9: a closed root on a standard element, up to a widget's size.
-    func testClosedRootsOnStandardElements() async throws {
-        let web = try await page("""
-            <!doctype html><div id=small style="width:200px;height:40px"></div>
-            <div id=wide style="width:1200px;height:600px"></div>
-            <script>document.getElementById('small').attachShadow({ mode: 'closed' }).innerHTML = '<b>4242</b>';</script>
-            """)
-        defer { web.removeFromSuperview() }
-        let boxes = try await run(web, PageScripts.secrets)
-        XCTAssertEqual((boxes["boxes"] as? [[Double]])?.count, 1, "the small one, not a page-sized background")
-    }
-
-    // M2a: hidden in the page for the picture, then put back as it was.
-    func testHiddenForThePictureAndPutBack() async throws {
-        let web = try await page("""
-            <!doctype html><input id=pw type=password value=x>
-            <iframe id=f srcdoc="hi" style="opacity:0.5"></iframe><input id=plain value=y>
-            """)
-        defer { web.removeFromSuperview() }
-        func opacity(_ id: String) async throws -> String {
-            try await web.evaluateJavaScript("getComputedStyle(document.getElementById('\(id)')).opacity") as? String ?? ""
-        }
-        let hidden = try await run(web, PageScripts.hidden(key: "__testHidden"))
-        XCTAssertEqual((hidden["boxes"] as? [[Double]])?.count, 2)
-        let duringPw = try await opacity("pw"), duringFrame = try await opacity("f"), duringPlain = try await opacity("plain")
-        XCTAssertEqual(duringPw, "0")
-        XCTAssertEqual(duringFrame, "0")
-        XCTAssertEqual(duringPlain, "1")
-        let shown = try await run(web, PageScripts.shown(key: "__testHidden"))
-        XCTAssertEqual(shown["shown"] as? Int, 2)
-        let afterPw = try await opacity("pw"), afterFrame = try await opacity("f")
-        XCTAssertEqual(afterPw, "1")
-        XCTAssertEqual(afterFrame, "0.5", "its own opacity put back")
     }
 
     // Low 4: in a shadow root, swapped for a text box, or typed into a code row.

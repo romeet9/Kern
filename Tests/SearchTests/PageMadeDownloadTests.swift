@@ -20,7 +20,7 @@ final class PageMadeDownloadTests: XCTestCase {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
         server = try LocalDownloadServer()
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("Search-page-made-\(UUID().uuidString)", isDirectory: true)
+        root = FileManager.default.temporaryDirectory.appendingPathComponent("Kern-page-made-\(UUID().uuidString)", isDirectory: true)
         for name in ["downloads", "picked"] {
             try FileManager.default.createDirectory(at: root.appendingPathComponent(name), withIntermediateDirectories: true)
         }
@@ -147,7 +147,7 @@ final class PageMadeDownloadTests: XCTestCase {
 
     private func leftBehind() -> [String] {
         ((try? FileManager.default.contentsOfDirectory(atPath: FileManager.default.temporaryDirectory.path)) ?? [])
-            .filter { $0.hasPrefix("Search-page-file-") }
+            .filter { $0.hasPrefix("Kern-page-file-") }
     }
 
     private func wait(file: StaticString = #filePath, line: UInt = #line, _ met: () -> Bool) async throws {

@@ -49,9 +49,9 @@ struct Kept: Identifiable, Equatable, Hashable {
 enum Vault {
     /// What every item of ours is tagged with. A test run tags its own, so a
     /// password saved while trying something never sits among the real ones.
-    private static let label = Store.world.map { "Search (\($0))" } ?? "Search"
+    private static let label = Store.world.map { "Kern (\($0))" } ?? "Kern"
     private static var httpLabel: String { label + " HTTP" }
-    private static var httpDomainPrefix: String { Store.world.map { "Search test \($0):" } ?? "" }
+    private static var httpDomainPrefix: String { Store.world.map { "Kern test \($0):" } ?? "" }
 
     // MARK: - reading
 

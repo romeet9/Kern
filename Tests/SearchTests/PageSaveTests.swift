@@ -62,7 +62,7 @@ final class PageSaveTests: XCTestCase {
     }
 
     private func save(_ tab: Search.Tab, in browser: Browser) async throws -> URL {
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Search-Page-\(UUID().uuidString).webarchive")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Kern-Page-\(UUID().uuidString).webarchive")
         let worked = await withCheckedContinuation { continuation in
             browser.savePage(tab, to: file) { continuation.resume(returning: $0) }
         }
@@ -75,7 +75,7 @@ final class PageSaveTests: XCTestCase {
         // window holds its first load back for up to a second (see
         // Tab.continueLoadAndVerify), so HTML put into its web view
         // meanwhile was replaced by that load, on a slow first window.
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Search-Page-\(UUID().uuidString).html")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Kern-Page-\(UUID().uuidString).html")
         try "<html><body><h1>\(text)</h1></body></html>".write(to: file, atomically: true, encoding: .utf8)
         pages.append(file)
         let tab = browser.open(file, foreground: true)

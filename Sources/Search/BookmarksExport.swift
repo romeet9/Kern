@@ -41,7 +41,7 @@ extension Browser {
     /// The file's name: the profile's in it once there are several, so
     /// each profile's file can sit beside the others'.
     static func bookmarksFileName(_ profile: Profile, several: Bool) -> String {
-        several ? "Search Bookmarks (\(profile.name)).html" : "Search Bookmarks.html"
+        several ? "Kern Bookmarks (\(profile.name)).html" : "Kern Bookmarks.html"
     }
 
     /// Writes the profile's bookmarks to the file. Says what it wrote.

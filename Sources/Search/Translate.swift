@@ -199,7 +199,7 @@ final class PageTranslator {
             report["collectMs"] = ms()
             let sample = String(first.prefix(400).map(\.plain).joined(separator: "\n").prefix(4000))
             guard let from = PageTranslator.detect(sample, hint: await hint) else {
-                throw Failure("Search couldn't tell which language this page is in")
+                throw Failure("Kern couldn't tell which language this page is in")
             }
             // A page call comes back even after end() cancelled the run, and
             // end() is the only way a translator loses its tab: from here a
@@ -583,7 +583,7 @@ final class PageTranslator {
             case .unsupportedLanguagePairing, .unsupportedSourceLanguage, .unsupportedTargetLanguage:
                 return "\(language) to \(name(code(to))) can't be translated on this Mac"
             case .unableToIdentifyLanguage:
-                return "Search couldn't tell which language this page is in"
+                return "Kern couldn't tell which language this page is in"
             default:
                 break
             }
@@ -1105,7 +1105,7 @@ struct TranslateMenu: View {
                              title: tab.shy ? "Translate \(PageTranslator.name(from)) in This Tab" : "Always Translate \(PageTranslator.name(from))") {
                             tab.setAlwaysTranslates(from, !on)
                         }
-                        .help(tab.shy ? "Only until this private tab closes" : "Settings › Browsing › Pages lists the languages always translated")
+                        .help(tab.shy ? "Only until this private tab closes" : "Settings › Websites › Translation lists the languages always translated")
                     }
                 }
                 .padding(6)
@@ -1173,7 +1173,7 @@ struct AutomaticTranslationControl: View {
     }
 }
 
-/// Settings › Browsing › Pages, under the automatic translation switch.
+/// Settings › Websites › Translation, under the automatic translation switch.
 struct TranslateLanguageList: View {
     @ObservedObject var prefs: Preferences
 

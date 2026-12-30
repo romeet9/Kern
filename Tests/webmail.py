@@ -100,12 +100,12 @@ try:
     t.ok("and it is the compose page", mail()["seen"][-1].startswith("page: "), mail()["seen"])
     t.ok("no blank tab left", all(x["url"] for x in now), [(x["url"][:40], x["shy"]) for x in now])
 
-    # Send Feedback: compose directly, the version in its subject.
+    # Send Feedback: a new issue on GitHub, the version in its text.
     mail(action="feedback"); time.sleep(1)
     seen = mail()["seen"]
     q = parse_qs(urlsplit(seen[-1].split(": ", 1)[1]).query) if seen[-1].startswith("feedback: ") else {}
-    t.ok("Send Feedback opens Gmail's compose page", q.get("to") == ["hello@searchbrowser.app"]
-         and q.get("su", [""])[0].startswith("Search feedback"), seen[-1])
+    t.ok("Send Feedback opens a new issue on Kern's GitHub page", "github.com/romeet9/Kern/issues/new" in seen[-1]
+         and q.get("body", [""])[0].strip().startswith("—\nKern "), seen[-1])
     sv.quit()
 
     # With private tabs in a window of their own: compose from a page there
@@ -141,14 +141,14 @@ try:
     before = len(tabs())
     windows(action="link", url=LINK); time.sleep(1)
     seen = mail()["seen"]
-    t.ok("None: handed on to another app", len(seen) == 1 and seen[0].startswith("system: ") and "Search" not in seen[0], seen)
+    t.ok("None: handed on to another app", len(seen) == 1 and seen[0].startswith("system: ") and "Kern" not in seen[0], seen)
     t.ok("no tab for it", len(tabs()) == before, tabs())
     page = sv.cmd({"do": "open", "url": PAGE}); time.sleep(2)
     sv.cmd({"do": "tap", "id": page["id"], "selector": "#m"}); time.sleep(1)
     t.ok("None: a click in a page is handed off as before", sv.cmd({"do": "probe"})["handedOff"][-1:] == ["mailto: asked"],
          sv.cmd({"do": "probe"})["handedOff"])
     mail(action="feedback")
-    t.ok("None: Send Feedback goes to the mail app", mail()["seen"][-1] == "feedback: system", mail()["seen"])
+    t.ok("None: Send Feedback opens the same page", "github.com/romeet9/Kern/issues/new" in mail()["seen"][-1], mail()["seen"])
 finally:
     t.done(); sv.finish(); unregister()
 sys.exit(1 if t.failed else 0)

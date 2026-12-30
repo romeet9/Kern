@@ -289,25 +289,16 @@ enum SiteCardPanel {
         }
         let host = FirstClick(rootView: AnyView(card.fixedSize()))
         let size = host.fittingSize
-        let glass = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
-        glass.material = .menu
-        glass.state = .active
-        glass.wantsLayer = true
-        glass.layer?.cornerRadius = MenuMetrics.corner
-        glass.layer?.cornerCurve = .continuous
-        glass.layer?.masksToBounds = true
-        glass.layer?.borderWidth = 0.5
-        glass.layer?.borderColor = MenuMetrics.edge.cgColor
-        // The material behind the window ignores the layer's corners: a pale
-        // square showed past each rounded one, before macOS 26 and on it too.
-        // A mask rounds the material, and the window's shadow with it.
-        glass.maskImage = Self.rounded(MenuMetrics.corner)
-        host.frame = glass.bounds
+        let ground = NSView(frame: NSRect(origin: .zero, size: size))
+        let glass = GlassCard.glass(ground.bounds)
+        glass.autoresizingMask = [.width, .height]
+        ground.addSubview(glass)
+        host.frame = ground.bounds
         host.autoresizingMask = [.width, .height]
-        glass.addSubview(host)
+        ground.addSubview(host)
 
         let panel = Panel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.contentView = glass
+        panel.contentView = ground
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
@@ -331,19 +322,6 @@ enum SiteCardPanel {
         resign = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { SiteCardPanel.hide() }
         }
-    }
-
-    /// A rounded rectangle that stretches to any size, its corners kept.
-    private static func rounded(_ corner: CGFloat) -> NSImage {
-        let side = corner * 2 + 1
-        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: rect, xRadius: corner, yRadius: corner).fill()
-            return true
-        }
-        image.capInsets = NSEdgeInsets(top: corner, left: corner, bottom: corner, right: corner)
-        image.resizingMode = .stretch
-        return image
     }
 
     static func hide() {
@@ -382,46 +360,50 @@ enum SiteCardPanel {
     }
 }
 
-/// The site the tab is on: how private the connection is, and the few things
-/// that belong to this page rather than to the browser. The connection's line
-/// goes a step further in, to what it means and the certificate behind it.
+/// The site the tab is on, in groups, as drawn in Figma: whose page it is
+/// and how private the connection is; copy, share and print; the switches
+/// used most; and one step in, what the connection means, the site's
+/// permissions, and the rare switches (More).
 struct SiteCard: View {
     let browser: Browser
     @ObservedObject var prefs: Preferences
     @ObservedObject var tab: Tab
     let close: () -> Void
 
-    /// One step in: the connection, said in full.
-    @State private var deeper: Bool
-    @State private var showingPermissions = false
+    /// What the card shows: its front, or one step in.
+    enum Step { case front, connection, permissions, more }
+    @State private var step: Step
     @ObservedObject private var notifications = SiteNotifications.shared
+    @ObservedObject private var developer = DevMode.shared
     /// Whether this Mac trusts the site's certificate. Unknown until it has
     /// been asked, off the main thread: asking can go to the network.
     @State private var certified: Bool?
 
-    init(browser: Browser, tab: Tab, deeper: Bool = false, close: @escaping () -> Void) {
+    static let width: CGFloat = 312
+
+    init(browser: Browser, tab: Tab, step: Step = .front, close: @escaping () -> Void) {
         self.browser = browser
         self.prefs = browser.prefs
         self.tab = tab
         self.close = close
-        _deeper = State(initialValue: deeper)
+        _step = State(initialValue: step)
     }
 
     var body: some View {
-        Group {
-            if showingPermissions {
-                permissions
-            } else if deeper, let safety {
-                security(safety)
-            } else {
-                front
+        VStack(alignment: .leading, spacing: 10) {
+            switch step {
+            case .permissions: permissions
+            case .connection:
+                if let safety { security(safety) } else { front }
+            case .more: more
+            case .front: front
             }
         }
-        .padding(.vertical, MenuMetrics.pad)
-        .frame(minWidth: 180)
+        .padding(12)
+        .frame(width: Self.width, alignment: .leading)
         .fixedSize()
         .transition(.opacity)
-        .animation(Motion.quick, value: deeper)
+        .animation(Motion.quick, value: step)
         .onAppear(perform: certify)
     }
 
@@ -435,125 +417,110 @@ struct SiteCard: View {
         return url.scheme ?? url.absoluteString
     }
 
-    // MARK: - the card, drawn as the system draws a menu
+    /// The page's address, when it is a website's.
+    private var webAddress: URL? {
+        guard let url = tab.pageAddress, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return nil }
+        return url
+    }
 
-    private var front: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let url = tab.pageAddress {
-                Header(title: SiteCard.site(url))
-            }
-            if let safety {
-                Row(safety.title, submenu: true) { deeper = true }
-            }
-            Row("Copy Address", keys: ShortcutStore.shared.key(for: "tabs.copyAddress")?.display ?? "") { after { browser.copyAddress() } }
-            Row("Share…", keys: ShortcutStore.shared.key(for: "file.share")?.display ?? "") { after { browser.share(tab, atPointer: true) } }
-            Separator()
-            Row("Print…", keys: ShortcutStore.shared.key(for: "file.print")?.display ?? "") { after { browser.printPage() } }
+    // MARK: - the front
+
+    @ViewBuilder private var front: some View {
+        header
+        HStack(spacing: 8) {
+            Tile(symbol: "link", title: "Copy Link", shortcut: "tabs.copyAddress") { after { browser.copyAddress() } }
+            Tile(symbol: "square.and.arrow.up", title: "Share", shortcut: "file.share") { after { browser.share(tab, atPointer: true) } }
+            Tile(symbol: "printer", title: "Print", shortcut: "file.print") { after { browser.printPage() } }
+        }
+        Block {
             zoom
-            blocker
-            signIns
-            if let url = tab.pageAddress, ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
-                Row("Site Permissions", submenu: true) { showingPermissions = true }
+            if let host = Self.blockerHost(tab, browser) {
+                Hairline()
+                Blocker(host: host) { tab.reload() }.id(host)
             }
-            sound
-            grounded
-            darken
-            if DevMode.host(of: tab.pageAddress) != nil {
-                Developer(tab: tab)
+            if browser.canDusk(tab) {
+                Hairline()
+                Line("moon.fill", "Darken this site") {
+                    Switch(on: Binding(get: { tab.dusked }, set: { browser.dusk($0, tab) }))
+                }
+                .shortcutHelp("Darken This Site", "view.dusk")
             }
-            if prefs.keepsSitesAwake, tab.awakeHost != nil {
-                HStack(spacing: 0) {
-                    Text("Keep This Site Awake").font(MenuMetrics.font)
-                    Spacer(minLength: 24)
-                    Switch(on: Binding(get: { browser.keepsAwake(tab) }, set: { browser.keepAwake($0, for: tab) }))
-                        .accessibilityRepresentation {
-                            Toggle("Keep This Site Awake", isOn: Binding(get: { browser.keepsAwake(tab) }, set: { browser.keepAwake($0, for: tab) }))
+            if let host = soundHost {
+                Hairline()
+                Sound(host: host).id(host)
+            }
+            if let host = floatHost {
+                Hairline()
+                Float(host: host).id(host)
+            }
+        }
+        if webAddress != nil || hasMore {
+            Block {
+                if webAddress != nil {
+                    Door("video.fill", "Permissions", says: permissionsLine) { step = .permissions }
+                }
+                if hasMore {
+                    if webAddress != nil { Hairline() }
+                    Door("ellipsis", "More") { step = .more }
+                }
+            }
+        }
+    }
+
+    /// Whose page it is, and its connection: a click says what that means.
+    @ViewBuilder private var header: some View {
+        if let url = tab.pageAddress {
+            let label = HStack(spacing: 11) {
+                Mark(icon: tab.icon, letter: tab.monogram, size: 30)
+                    .frame(width: 36, height: 36)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(SiteCard.site(url))
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1).truncationMode(.middle)
+                    if let safety {
+                        HStack(spacing: 4) {
+                            Image(systemName: safety.symbol)
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .foregroundStyle(safety.tint)
+                            Text(safety.title)
+                                .font(.system(size: 12))
+                                .foregroundStyle(safety.good ? AnyShapeStyle(.secondary) : AnyShapeStyle(safety.tint))
+                                .lineLimit(1)
                         }
-                        .focusable()
-                        .onKeyPress(.space) { browser.keepAwake(!browser.keepsAwake(tab), for: tab); return .handled }
+                    }
                 }
-                .padding(.leading, MenuMetrics.text)
-                .padding(.trailing, MenuMetrics.trailing)
-                .frame(height: MenuMetrics.row)
-                .help(tab.shy ? "Only in this private tab, until it closes. Uses more memory." : "Prevents sleep and automatic closure, even when memory is low. You can still close the tab.")
+                Spacer(minLength: 4)
+                if safety != nil { Chevron() }
+            }
+            .padding(.leading, 6).padding(.trailing, 12)
+            .padding(.top, 4).padding(.bottom, 2)
+            .contentShape(Rectangle())
+            if safety != nil {
+                Button { step = .connection } label: { label }.buttonStyle(.plain)
+            } else {
+                label
             }
         }
     }
 
-    @ViewBuilder private var permissions: some View {
-        if let url = tab.pageAddress, let scheme = url.scheme, let host = url.host() {
-            let origin = Browser.origin(scheme, host, url.port ?? 0)
-            VStack(alignment: .leading, spacing: 0) {
-                Header(title: origin)
-                if tab.shy {
-                    Text("Permissions aren't saved in a private tab.")
-                        .font(.system(size: 11)).foregroundStyle(Color(nsColor: .secondaryLabelColor))
-                        .padding(.horizontal, MenuMetrics.text).padding(.vertical, 8)
-                } else {
-                    ForEach([CaptureChoices.Kind.camera, .microphone, .location, .notifications]) { kind in
-                        HStack {
-                            Text(kind.title).font(MenuMetrics.font)
-                            Spacer(minLength: 24)
-                            Menu {
-                                Button("Ask") { browser.setSitePermission(nil, kind: kind, origin: origin) }
-                                Button("Allow") { browser.setSitePermission(true, kind: kind, origin: origin) }
-                                    .disabled(kind == .notifications && !prefs.siteNotifications)
-                                Button("Refuse") { browser.setSitePermission(false, kind: kind, origin: origin) }
-                            } label: {
-                                Text(CaptureChoices.choice(kind, origin: origin).title)
-                                    .font(MenuMetrics.font)
-                            }
-                            .accessibilityLabel("\(kind.title): \(CaptureChoices.choice(kind, origin: origin).title)")
-                            .menuStyle(.borderlessButton).fixedSize()
-                        }.padding(.horizontal, MenuMetrics.text).frame(height: MenuMetrics.row)
-                    }
-                    if !prefs.siteNotifications {
-                        Text("Notifications are off in Settings › Privacy.")
-                            .font(.system(size: 11)).foregroundStyle(Color(nsColor: .secondaryLabelColor))
-                            .frame(width: 230, alignment: .leading)
-                            .padding(.horizontal, MenuMetrics.text).padding(.vertical, 6)
-                    }
-                    if [CaptureChoices.Kind.camera, .microphone, .location, .notifications].contains(where: { CaptureChoices.choice($0, origin: origin) == .different }) {
-                        Text("Saved two ways for this site. Pick one to keep.")
-                            .font(.system(size: 11)).foregroundStyle(Color(nsColor: .secondaryLabelColor))
-                            .frame(width: 230, alignment: .leading)
-                            .padding(.horizontal, MenuMetrics.text).padding(.vertical, 6)
-                    }
+    /// The page's size, remembered for the site (see Tab.rememberZoom). The
+    /// number puts it back to the size every site starts at.
+    private var zoom: some View {
+        Line("plus.magnifyingglass", "Zoom") {
+            HStack(spacing: 2) {
+                Round(symbol: "minus", help: "Zoom Out", shortcut: "view.zoomOut") { browser.zoom(by: 1 / 1.1) }
+                Button { browser.resetZoom() } label: {
+                    Text("\(Int((tab.zoom * 100).rounded()))%")
+                        .font(.system(size: 13, weight: .medium).monospacedDigit())
+                        .foregroundStyle(.primary)
+                        .frame(width: 46)
+                        .contentShape(Rectangle())
                 }
-                Separator()
-                Row("Back") { showingPermissions = false }
+                .buttonStyle(.plain)
+                .shortcutHelp("Actual Size", "view.actualSize")
+                Round(symbol: "plus", help: "Zoom In", shortcut: "view.zoomIn") { browser.zoom(by: 1.1) }
             }
-        }
-    }
-
-    /// Whether the site's videos float out on their own (see Grounded).
-    /// Only on a streaming site, or one playing a video now (they float
-    /// from any site since idea 1248), with one of Settings › General's
-    /// Float the video switches on, and not in a private tab.
-    @ViewBuilder private var grounded: some View {
-        if !tab.shy, browser.prefs.floatsOnLeave || browser.prefs.floatsAway || browser.prefs.floatsScrolled,
-           let url = tab.pageAddress, ["http", "https"].contains(url.scheme?.lowercased()),
-           Players.knows(url) || tab.playingVideo || tab.noisy, let host = url.host() {
-            Ground(host: host)
-        }
-    }
-
-    /// Whether Search darkens the site (see Dusk.swift), a switch like the
-    /// sound's. Only while dark pages are on and doing something: not
-    /// paused, and the frame dark. It takes effect on the page at once.
-    @ViewBuilder private var darken: some View {
-        if browser.canDusk(tab) {
-            Darken(on: Binding(get: { tab.dusked }, set: { browser.dusk($0, tab) }))
-        }
-    }
-
-    /// Whether the blocker works on this site (see Shield.pause), a switch
-    /// like the sound's. Only with the blocker on and nothing wrong with it,
-    /// and not in a private tab, which remembers nothing. The page reloads,
-    /// as the blocker is decided for a page as it starts (#861).
-    @ViewBuilder private var blocker: some View {
-        if let host = Self.blockerHost(tab, browser) {
-            Blocker(host: host) { tab.reload() }
         }
     }
 
@@ -565,307 +532,165 @@ struct SiteCard: View {
         return browser.curtain.host(of: url)
     }
 
+    /// Whether the site may play sound by itself (see Autoplay). Not in a
+    /// private tab, which remembers nothing, and only under Settings ›
+    /// Autoplay's Stop videos with sound: Never lets no site play, and
+    /// Allow All lets every one.
+    private var soundHost: String? {
+        guard !tab.shy, !Store.settings.bool(forKey: Preferences.waitsKey),
+              !Store.settings.bool(forKey: Preferences.soundKey) else { return nil }
+        return webAddress?.host()
+    }
+
+    /// Whether the site's videos float out on their own (see Grounded).
+    /// Only on a streaming site, or one playing a video now (they float
+    /// from any site since idea 1248), with one of the ways to float on,
+    /// and not in a private tab.
+    private var floatHost: String? {
+        guard !tab.shy, prefs.floatsOnLeave || prefs.floatsAway || prefs.floatsScrolled,
+              let url = webAddress, Players.knows(url) || tab.playingVideo || tab.noisy else { return nil }
+        return url.host()
+    }
+
+    // MARK: - one step in: permissions
+
+    private static let kinds: [(kind: CaptureChoices.Kind, symbol: String)] = [
+        (.camera, "video.fill"), (.microphone, "mic.fill"), (.location, "location.fill"), (.notifications, "bell.fill"),
+    ]
+
+    private var origin: String? {
+        guard let url = webAddress, let scheme = url.scheme, let host = url.host() else { return nil }
+        return Browser.origin(scheme, host, url.port ?? 0)
+    }
+
+    /// How many are allowed here, beside the door to them.
+    private var permissionsLine: String? {
+        guard !tab.shy, let origin else { return nil }
+        let allowed = Self.kinds.filter { CaptureChoices.choice($0.kind, origin: origin) == .allow }.count
+        return allowed == 0 ? "None" : "\(allowed) allowed"
+    }
+
+    private static func said(_ choice: CaptureChoices.Choice) -> String {
+        choice == .refuse ? "Don’t allow" : choice.title
+    }
+
+    @ViewBuilder private var permissions: some View {
+        Back("Permissions") { step = .front }
+        if tab.shy {
+            Note("Permissions aren’t saved in a private tab.")
+        } else if let origin {
+            Block {
+                ForEach(Array(Self.kinds.enumerated()), id: \.element.kind) { index, row in
+                    if index > 0 { Hairline() }
+                    let now = CaptureChoices.choice(row.kind, origin: origin)
+                    Line(row.symbol, row.kind.title) {
+                        Menu {
+                            Button("Ask") { browser.setSitePermission(nil, kind: row.kind, origin: origin) }
+                            Button("Allow") { browser.setSitePermission(true, kind: row.kind, origin: origin) }
+                                .disabled(row.kind == .notifications && !prefs.siteNotifications)
+                            Button("Don’t Allow") { browser.setSitePermission(false, kind: row.kind, origin: origin) }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Text(Self.said(now)).font(.system(size: 13))
+                                Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold))
+                            }
+                            .foregroundStyle(.secondary)
+                            .contentShape(Rectangle())
+                        }
+                        .menuStyle(.button)
+                        .buttonStyle(.plain)
+                        .menuIndicator(.hidden)
+                        .fixedSize()
+                        .accessibilityLabel("\(row.kind.title): \(Self.said(now))")
+                    }
+                }
+            }
+            if !prefs.siteNotifications {
+                Note("Notifications are off for every site, in Settings › Websites › Permissions.")
+            }
+            if Self.kinds.contains(where: { CaptureChoices.choice($0.kind, origin: origin) == .different }) {
+                Note("Different means two choices are saved for this site. Pick one to keep.")
+            }
+        }
+    }
+
+    // MARK: - one step in: the rare switches
+
     /// Sharing this site's sign-in with the profile's signed-out spaces
     /// (SharedSignIns.swift). Only when spaces are on and one has its own
     /// cookies: with every space signed in alike there is nothing to share
     /// into, and a private tab remembers nothing.
-    @ViewBuilder private var signIns: some View {
-        if !tab.shy, browser.prefs.usesSpaces, browser.spaces.count > 1,
-           browser.spaces.contains(where: { Spaces.ownsStore($0.id) }),
-           let site = SharedSignIns.site(of: tab.pageAddress) {
-            ShareSignIn(site: site, browser: browser, tab: tab)
-        }
+    private var signInSite: String? {
+        guard !tab.shy, prefs.usesSpaces, browser.spaces.count > 1,
+              browser.spaces.contains(where: { Spaces.ownsStore($0.id) }) else { return nil }
+        return SharedSignIns.site(of: tab.pageAddress)
     }
+    private var offersAwake: Bool { prefs.keepsSitesAwake && tab.awakeHost != nil }
+    private var offersDeveloper: Bool { DevMode.host(of: tab.pageAddress) != nil }
+    private var hasMore: Bool { signInSite != nil || offersAwake || offersDeveloper }
 
-    /// Its line: on, this site's sign-in is kept in step with every space's;
-    /// off, it is this space's alone. Turning it on takes the sign-in in
-    /// front, or the first one another space has, and writes it to the rest.
-    private struct ShareSignIn: View {
-        let site: String
-        let browser: Browser
-        let tab: Tab
-        @State private var on: Bool
-
-        init(site: String, browser: Browser, tab: Tab) {
-            self.site = site
-            self.browser = browser
-            self.tab = tab
-            _on = State(initialValue: SharedSignIns.isShared(site, of: browser.profileID))
-        }
-
-        var body: some View {
-            HStack(spacing: 0) {
-                Text("Share This Sign-In")
-                    .font(MenuMetrics.font)
-                    .foregroundStyle(Color(nsColor: .labelColor))
-                    .fixedSize()
-                Spacer(minLength: 24)
-                Switch(on: Binding(
-                    get: { on },
-                    set: { value in
-                        if value {
-                            on = true
-                            SharedSignIns.share(site, from: tab.store, profile: browser.profileID)
-                        } else {
-                            SharedSignIns.askToUnshare(site, of: browser.profileID,
-                                                       preferring: browser.spaceID)
-                        }
+    @ViewBuilder private var more: some View {
+        Back("More") { step = .front }
+        Block {
+            if let site = signInSite {
+                ShareSignIn(site: site, browser: browser, tab: tab)
+            }
+            if offersAwake {
+                if signInSite != nil { Hairline() }
+                Line("sun.max.fill", "Keep this site awake",
+                     sub: tab.shy ? "Until this private tab closes" : "It won’t sleep or close by itself") {
+                    Switch(on: Binding(get: { browser.keepsAwake(tab) }, set: { browser.keepAwake($0, for: tab) }))
+                }
+                .help("Uses more memory. You can still close the tab.")
+            }
+            if offersDeveloper {
+                if signInSite != nil || offersAwake { Hairline() }
+                Line("wrench.fill", "Developer mode") {
+                    Switch(on: Binding(get: { developer.isOn(tab) }, set: { developer.set($0, for: tab.pageAddress, shy: tab.shy) }))
+                }
+                .shortcutHelp("Developer Mode", "view.developerMode")
+                // The site's requests to a server on this Mac (LocalServers.swift).
+                if developer.offersReach(tab.pageAddress, shy: tab.shy) {
+                    Hairline()
+                    Line("display", "Reach servers on this Mac", sub: "Only for sites you trust") {
+                        Switch(on: Binding(get: { developer.reachesLocal(tab.pageAddress, shy: tab.shy) }, set: { developer.setReachesLocal($0, for: tab) }))
                     }
-                ))
-            }
-            .padding(.leading, MenuMetrics.text)
-            .padding(.trailing, MenuMetrics.trailing)
-            .frame(height: MenuMetrics.row)
-            .help("Signed-out spaces will use this site's sign-in. Signing in or out here changes it everywhere. Storage other than cookies stays in each space.")
-            .onReceive(NotificationCenter.default.publisher(for: SharedSignIns.changed)) { note in
-                guard (note.object as? UUID) == browser.profileID else { return }
-                on = SharedSignIns.isShared(site, of: browser.profileID)
-            }
-            .onChange(of: site) { _, site in
-                on = SharedSignIns.isShared(site, of: browser.profileID)
-            }
-        }
-    }
-
-    /// Whether the site may play sound by itself (see Autoplay), a switch at
-    /// the end of its line. Not in a private tab, which remembers nothing,
-    /// and only under Settings › Auto-play's Stop Media with Sound: Never
-    /// lets no site play, and Allow All lets every one.
-    @ViewBuilder private var sound: some View {
-        if !tab.shy, !Store.settings.bool(forKey: Preferences.waitsKey),
-           !Store.settings.bool(forKey: Preferences.soundKey),
-           let url = tab.pageAddress, ["http", "https"].contains(url.scheme?.lowercased()),
-           let host = url.host() {
-            Sound(host: host)
-        }
-    }
-
-    /// The page's size, remembered for the site (see Tab.rememberZoom), as a
-    /// menu puts a control on one of its lines: the name, and the steps at
-    /// its end. The number puts it back to the size every site starts at.
-    private var zoom: some View {
-        HStack(spacing: 0) {
-            Text("Zoom")
-                .font(MenuMetrics.font)
-                .foregroundStyle(Color(nsColor: .labelColor))
-            Spacer(minLength: 24)
-            Step(symbol: "minus", help: "Zoom Out", shortcut: "view.zoomOut") { browser.zoom(by: 1 / 1.1) }
-            Button { browser.resetZoom() } label: {
-                Text("\(Int((tab.zoom * 100).rounded()))%")
-                    .font(MenuMetrics.font)
-                    .monospacedDigit()
-                    .foregroundStyle(Color(nsColor: .secondaryLabelColor))
-                    .frame(width: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .shortcutHelp("Actual Size", "view.actualSize")
-            Step(symbol: "plus", help: "Zoom In", shortcut: "view.zoomIn") { browser.zoom(by: 1.1) }
-        }
-        .padding(.leading, MenuMetrics.text)
-        .padding(.trailing, MenuMetrics.inset + 4)
-        .frame(height: MenuMetrics.row)
-    }
-
-    /// The line itself. WebKit takes it as a page loads, so a page already
-    /// open stays as it came, and the line says so once flipped.
-    private struct Sound: View {
-        let host: String
-        private let was: Bool
-        @State private var on: Bool
-
-        init(host: String) {
-            self.host = host
-            was = Autoplay.allowed(host)
-            _on = State(initialValue: was)
-        }
-
-        var body: some View {
-            HStack(spacing: 0) {
-                Text("Play Sound by Itself")
-                    .font(MenuMetrics.font)
-                    .foregroundStyle(Color(nsColor: .labelColor))
-                    .fixedSize()
-                Spacer(minLength: 24)
-                if on != was {
-                    Text("from the next page")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Color(nsColor: .secondaryLabelColor))
-                        .fixedSize()
-                        .padding(.trailing, 8)
+                    .help("Lets this site talk to servers running on your Mac, at localhost or 127.0.0.1. The page reloads")
                 }
-                Switch(on: $on)
-            }
-            .padding(.leading, MenuMetrics.text)
-            .padding(.trailing, MenuMetrics.trailing)
-            .frame(height: MenuMetrics.row)
-            .onChange(of: on) { _, value in Autoplay.set(value, for: host) }
-        }
-    }
-
-    /// Its line: on is the blocker at work here.
-    private struct Blocker: View {
-        let host: String
-        let reload: () -> Void
-        @State private var on: Bool
-
-        init(host: String, reload: @escaping () -> Void) {
-            self.host = host
-            self.reload = reload
-            _on = State(initialValue: !Shield.shared.isPaused(on: host))
-        }
-
-        var body: some View {
-            HStack(spacing: 0) {
-                Text("Block Ads and Trackers")
-                    .font(MenuMetrics.font)
-                    .foregroundStyle(Color(nsColor: .labelColor))
-                    .fixedSize()
-                Spacer(minLength: 24)
-                Switch(on: $on)
-            }
-            .padding(.leading, MenuMetrics.text)
-            .padding(.trailing, MenuMetrics.trailing)
-            .frame(height: MenuMetrics.row)
-            .help("Turn off here if the site breaks; the page reloads")
-            .onChange(of: on) { _, value in
-                if value { Shield.shared.resumeBlocking(on: host) }
-                else { Shield.shared.pause(host, true) }
-                reload()
             }
         }
     }
 
-    /// Its line. Asked each time a video would float, so it holds at once,
-    /// for the page already open too.
-    private struct Ground: View {
-        let host: String
-        @State private var on: Bool
+    // MARK: - one step in: the connection
 
-        init(host: String) {
-            self.host = host
-            _on = State(initialValue: Grounded.holds(host))
-        }
-
-        var body: some View {
-            HStack(spacing: 0) {
-                Text("Don't Float Videos Here")
-                    .font(MenuMetrics.font)
-                    .foregroundStyle(Color(nsColor: .labelColor))
-                    .fixedSize()
-                Spacer(minLength: 24)
-                Switch(on: $on)
-            }
-            .padding(.leading, MenuMetrics.text)
-            .padding(.trailing, MenuMetrics.trailing)
-            .frame(height: MenuMetrics.row)
-            .onChange(of: on) { _, value in Grounded.set(value, for: host) }
-        }
-    }
-
-    private struct Darken: View {
-        @Binding var on: Bool
-
-        var body: some View {
-            HStack(spacing: 0) {
-                Text("Darken This Site")
-                    .font(MenuMetrics.font)
-                    .foregroundStyle(Color(nsColor: .labelColor))
-                    .fixedSize()
-                Spacer(minLength: 24)
-                // The key as it is now: Settings › Shortcuts can move it.
-                if let keys = ShortcutStore.shared.key(for: "view.dusk")?.display {
-                    Text(keys)
-                        .font(MenuMetrics.font)
-                        .foregroundStyle(Color(nsColor: .secondaryLabelColor))
-                        .fixedSize()
-                        .padding(.trailing, 8)
-                }
-                Switch(on: $on)
-            }
-            .padding(.leading, MenuMetrics.text)
-            .padding(.trailing, MenuMetrics.trailing)
-            .frame(height: MenuMetrics.row)
-        }
-    }
-
-    /// Developer Mode for the site (DevMode.swift): its bar over the page,
-    /// at once.
-    private struct Developer: View {
-        @ObservedObject var tab: Tab
-        @ObservedObject private var mode = DevMode.shared
-
-        var body: some View {
-            developer
-            if mode.offersReach(tab.pageAddress, shy: tab.shy) { reach }
-        }
-
-        /// The site's requests to a server on this Mac (LocalServers.swift).
-        private var reach: some View {
-            HStack(spacing: 0) {
-                Text("Reach Servers on This Mac")
-                    .font(MenuMetrics.font)
-                    .foregroundStyle(Color(nsColor: .labelColor))
-                    .fixedSize()
-                Spacer(minLength: 24)
-                Switch(on: Binding(get: { mode.reachesLocal(tab.pageAddress, shy: tab.shy) }, set: { mode.setReachesLocal($0, for: tab) }))
-            }
-            .padding(.leading, MenuMetrics.text)
-            .padding(.trailing, MenuMetrics.trailing)
-            .frame(height: MenuMetrics.row)
-            .help("Lets this site talk to servers running on your Mac, at localhost or 127.0.0.1. Turn it on only for a site you trust; the page reloads")
-        }
-
-        private var developer: some View {
-            HStack(spacing: 0) {
-                Text("Developer Mode")
-                    .font(MenuMetrics.font)
-                    .foregroundStyle(Color(nsColor: .labelColor))
-                    .fixedSize()
-                Spacer(minLength: 24)
-                if let keys = ShortcutStore.shared.key(for: "view.developerMode")?.display {
-                    Text(keys)
-                        .font(MenuMetrics.font)
-                        .foregroundStyle(Color(nsColor: .secondaryLabelColor))
-                        .fixedSize()
-                        .padding(.trailing, 8)
-                }
-                Switch(on: Binding(get: { mode.isOn(tab) }, set: { mode.set($0, for: tab.pageAddress, shy: tab.shy) }))
-            }
-            .padding(.leading, MenuMetrics.text)
-            .padding(.trailing, MenuMetrics.trailing)
-            .frame(height: MenuMetrics.row)
-            .help("The page's whole address and quick tools: Web Inspector, reload ignoring cache, cache off")
-        }
-    }
-
-    // MARK: - one step in
-
-    private func security(_ safety: Safety) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let url = tab.pageAddress {
-                Header(title: SiteCard.site(url))
-            }
+    @ViewBuilder private func security(_ safety: Safety) -> some View {
+        Back("Connection") { step = .front }
+        VStack(spacing: 6) {
+            Image(systemName: safety.symbol)
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(safety.tint)
+                .frame(width: 56, height: 56)
+                .background(safety.tint.opacity(0.14), in: Circle())
             Text(safety.title)
-                .font(MenuMetrics.font)
-                .foregroundStyle(Color(nsColor: .labelColor))
-                .padding(.leading, MenuMetrics.text)
-                .frame(height: MenuMetrics.row, alignment: .leading)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.center)
             Text(safety.detail)
-                .font(.system(size: 11))
-                .foregroundStyle(Color(nsColor: .secondaryLabelColor))
+                .font(.system(size: 12))
+                .lineSpacing(2)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(width: 230, alignment: .leading)
-                .padding(.leading, MenuMetrics.text)
-                .padding(.trailing, MenuMetrics.trailing)
-                .padding(.bottom, 6)
-            Separator()
-            if let trust = safety.trust {
-                Row(certified == false ? "Show Certificate (Not Valid)…" : "Show Certificate…") {
+        }
+        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 12)
+        .frame(maxWidth: .infinity)
+        if let trust = safety.trust {
+            Block {
+                Door(certified == false ? "exclamationmark.triangle.fill" : "checkmark.seal.fill",
+                     "Show certificate", says: certified == false ? "Not valid" : nil) {
                     after { SiteCard.show(trust) }
                 }
             }
-            Row("Back") { deeper = false }
         }
     }
 
@@ -880,6 +705,7 @@ struct SiteCard: View {
         let tint: Color
         /// The certificate the page came with, for an https page.
         let trust: SecTrust?
+        var good = false
     }
 
     /// Asked when the card opens: a page that pulls in something over plain
@@ -892,26 +718,26 @@ struct SiteCard: View {
             // (see Dialogs.trust) gets this far untrusted.
             if certified == false {
                 return Safety(
-                    symbol: "lock.open", title: "Connection is not secure",
+                    symbol: "lock.open.fill", title: "Connection is not secure",
                     detail: "This site's certificate isn't trusted by this Mac. Someone could be reading what you send.",
                     tint: Palette.unsafe, trust: trust
                 )
             }
             if tab.built?.hasOnlySecureContent == false {
                 return Safety(
-                    symbol: "lock.trianglebadge.exclamationmark", title: "Parts of this page are not secure",
+                    symbol: "lock.trianglebadge.exclamationmark.fill", title: "Parts of this page are not secure",
                     detail: "The page came privately, but some of what it shows was fetched over plain http, where anyone on the network could read or change it.",
                     tint: Palette.unsafe, trust: trust
                 )
             }
             return Safety(
-                symbol: "lock", title: "Connection is secure",
-                detail: "Your information (for example, passwords or credit card numbers) is private when it is sent to this site.",
-                tint: Palette.safe, trust: trust
+                symbol: "lock.fill", title: "Connection is secure",
+                detail: "What you send to this site, like passwords and card numbers, stays private on the way.",
+                tint: Palette.safe, trust: trust, good: true
             )
         case "http":
             return Safety(
-                symbol: "lock.open", title: "Connection is not secure",
+                symbol: "lock.open.fill", title: "Connection is not secure",
                 detail: "Don't enter passwords or credit card numbers here: anything sent to this site can be read on the way.",
                 tint: Palette.unsafe, trust: nil
             )
@@ -945,110 +771,293 @@ struct SiteCard: View {
         DispatchQueue.main.async(execute: act)
     }
 
-    /// One line, as a menu item draws it: its title in the menu's font where
-    /// a menu puts its text, a key equivalent at the end, the accent colour
-    /// behind it and white letters under the pointer. A line that opens more
-    /// ends in the submenu's chevron.
-    private struct Row: View {
-        let title: String
-        var keys = ""
-        var submenu = false
-        let act: () -> Void
+    // MARK: - the lines that keep something of their own
 
+    /// On, this site's sign-in is kept in step with every space's; off, it
+    /// is this space's alone. Turning it on takes the sign-in in front, or
+    /// the first one another space has, and writes it to the rest.
+    private struct ShareSignIn: View {
+        let site: String
+        let browser: Browser
+        let tab: Tab
+        @State private var on: Bool
+
+        init(site: String, browser: Browser, tab: Tab) {
+            self.site = site
+            self.browser = browser
+            self.tab = tab
+            _on = State(initialValue: SharedSignIns.isShared(site, of: browser.profileID))
+        }
+
+        var body: some View {
+            Line("person.2.fill", "Share this sign-in", sub: "Your other spaces use it too") {
+                Switch(on: Binding(
+                    get: { on },
+                    set: { value in
+                        if value {
+                            on = true
+                            SharedSignIns.share(site, from: tab.store, profile: browser.profileID)
+                        } else {
+                            SharedSignIns.askToUnshare(site, of: browser.profileID,
+                                                       preferring: browser.spaceID)
+                        }
+                    }
+                ))
+            }
+            .help("Signing in or out here changes it in every space. Storage other than cookies stays in each space.")
+            .onReceive(NotificationCenter.default.publisher(for: SharedSignIns.changed)) { note in
+                guard (note.object as? UUID) == browser.profileID else { return }
+                on = SharedSignIns.isShared(site, of: browser.profileID)
+            }
+            .onChange(of: site) { _, site in
+                on = SharedSignIns.isShared(site, of: browser.profileID)
+            }
+        }
+    }
+
+    /// WebKit takes it as a page loads, so a page already open stays as it
+    /// came, and the line says so once flipped.
+    private struct Sound: View {
+        let host: String
+        private let was: Bool
+        @State private var on: Bool
+
+        init(host: String) {
+            self.host = host
+            was = Autoplay.allowed(host)
+            _on = State(initialValue: was)
+        }
+
+        var body: some View {
+            Line("speaker.wave.2.fill", "Play sound by itself", sub: on != was ? "From the next page" : nil) { Switch(on: $on) }
+                .onChange(of: on) { _, value in Autoplay.set(value, for: host) }
+        }
+    }
+
+    /// On is the blocker at work here (see Shield.pause). The page reloads,
+    /// as the blocker is decided for a page as it starts (#861).
+    private struct Blocker: View {
+        let host: String
+        let reload: () -> Void
+        @State private var on: Bool
+
+        init(host: String, reload: @escaping () -> Void) {
+            self.host = host
+            self.reload = reload
+            _on = State(initialValue: !Shield.shared.isPaused(on: host))
+        }
+
+        var body: some View {
+            Line("hand.raised.fill", "Block ads and trackers", sub: on ? nil : "Off here, so ads are showing") { Switch(on: $on) }
+                .help("Turn off here if the site breaks; the page reloads")
+                .onChange(of: on) { _, value in
+                    if value { Shield.shared.resumeBlocking(on: host) }
+                    else { Shield.shared.pause(host, true) }
+                    reload()
+                }
+        }
+    }
+
+    /// Asked each time a video would float, so it holds at once, for the
+    /// page already open too. On is floating: Grounded keeps the opposite.
+    private struct Float: View {
+        let host: String
+        @State private var on: Bool
+
+        init(host: String) {
+            self.host = host
+            _on = State(initialValue: !Grounded.holds(host))
+        }
+
+        var body: some View {
+            Line("pip.enter", "Float videos") { Switch(on: $on) }
+                .onChange(of: on) { _, value in Grounded.set(!value, for: host) }
+        }
+    }
+
+    // MARK: - pieces
+
+    /// A group: lines on a soft ground of their own.
+    private struct Block<Content: View>: View {
+        @ViewBuilder let content: () -> Content
+        var body: some View {
+            VStack(spacing: 0) { content() }
+                .background(SiteCard.ground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+    }
+
+    /// Black or white with alpha, so the glass shows through.
+    fileprivate static let ground = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor.white.withAlphaComponent(0.08) : NSColor.black.withAlphaComponent(0.045)
+    })
+
+    private struct Hairline: View {
+        var body: some View {
+            Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 1)
+                .padding(.leading, 41).padding(.trailing, 8)
+        }
+    }
+
+    /// One line: its symbol, what it is, a few words when they are needed,
+    /// and what it is set to.
+    private struct Line<End: View>: View {
+        let symbol: String
+        let title: String
+        let sub: String?
+        @ViewBuilder let end: () -> End
+
+        init(_ symbol: String, _ title: String, sub: String? = nil, @ViewBuilder end: @escaping () -> End) {
+            self.symbol = symbol
+            self.title = title
+            self.sub = sub
+            self.end = end
+        }
+
+        var body: some View {
+            HStack(spacing: 9) {
+                Image(systemName: symbol)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 22)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(.primary)
+                    if let sub { Text(sub).font(.system(size: 11)).foregroundStyle(.secondary) }
+                }
+                .lineLimit(1)
+                Spacer(minLength: 8)
+                end()
+            }
+            .padding(.leading, 10).padding(.trailing, 12)
+            .frame(height: sub == nil ? 40 : 46)
+            .environment(\.rowTitle, title)
+        }
+    }
+
+    /// A line that opens more.
+    private struct Door: View {
+        let symbol: String
+        let title: String
+        let says: String?
+        let act: () -> Void
         @State private var hovering = false
 
-        init(_ title: String, keys: String = "", submenu: Bool = false, act: @escaping () -> Void) {
+        init(_ symbol: String, _ title: String, says: String? = nil, act: @escaping () -> Void) {
+            self.symbol = symbol
             self.title = title
-            self.keys = keys
-            self.submenu = submenu
+            self.says = says
             self.act = act
         }
 
         var body: some View {
-            HStack(spacing: 0) {
-                Text(title)
-                    .font(MenuMetrics.font)
-                    .foregroundStyle(hovering ? Color.white : Color(nsColor: .labelColor))
-                    .lineLimit(1)
-                    .fixedSize()
-                Spacer(minLength: keys.isEmpty ? 24 : 26)
-                if !keys.isEmpty {
-                    Text(keys)
-                        .font(MenuMetrics.font)
-                        .foregroundStyle(hovering ? Color.white : Color(nsColor: .secondaryLabelColor))
-                        .fixedSize()
+            Button(action: act) {
+                Line(symbol, title) {
+                    HStack(spacing: 6) {
+                        if let says { Text(says).font(.system(size: 12)).foregroundStyle(.secondary) }
+                        Chevron()
+                    }
                 }
-                if submenu {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(hovering ? Color.white : Color(nsColor: .secondaryLabelColor))
-                }
+                .background(Color.primary.opacity(hovering ? 0.05 : 0))
+                .contentShape(Rectangle())
             }
-            .padding(.leading, MenuMetrics.text - MenuMetrics.inset)
-            .padding(.trailing, MenuMetrics.trailing - MenuMetrics.inset)
-            .frame(height: MenuMetrics.row)
-            .background(
-                RoundedRectangle(cornerRadius: MenuMetrics.highlight, style: .continuous)
-                    .fill(hovering ? MenuMetrics.selection : .clear)
-            )
-            .padding(.horizontal, MenuMetrics.inset)
-            .contentShape(Rectangle())
-            .onTapGesture(perform: act)
+            .buttonStyle(.plain)
             .onHover { hovering = $0 }
+            .animation(Motion.quick, value: hovering)
         }
     }
 
-    /// The site's name over the lines, as a menu's section header is drawn.
-    private struct Header: View {
-        let title: String
-
+    private struct Chevron: View {
         var body: some View {
-            Text(title)
+            Image(systemName: "chevron.right")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Color(nsColor: .secondaryLabelColor))
-                .lineLimit(1)
-                .padding(.leading, MenuMetrics.text)
-                .padding(.trailing, MenuMetrics.trailing)
-                .frame(height: MenuMetrics.row, alignment: .leading)
+                .foregroundStyle(.secondary)
         }
     }
 
-    /// A menu's separator: a hairline in its own band.
-    private struct Separator: View {
+    /// One of the three across the top.
+    private struct Tile: View {
+        let symbol: String
+        let title: String
+        let shortcut: String
+        let act: () -> Void
+        @State private var hovering = false
+
         var body: some View {
-            Rectangle()
-                .fill(Color(nsColor: .separatorColor))
-                .frame(height: 1)
-                .padding(.horizontal, MenuMetrics.rule)
-                .frame(height: MenuMetrics.separator)
+            Button(action: act) {
+                VStack(spacing: 4) {
+                    Image(systemName: symbol).font(.system(size: 15, weight: .medium)).frame(height: 20)
+                    Text(title).font(.system(size: 11, weight: .medium))
+                }
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity)
+                .frame(height: 58)
+                .background(SiteCard.ground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.primary.opacity(hovering ? 0.05 : 0)))
+                .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .onHover { hovering = $0 }
+            .animation(Motion.quick, value: hovering)
+            .shortcutHelp(title, shortcut)
         }
     }
 
-    /// A step of the zoom: the symbol alone, on the accent colour under the
-    /// pointer as a menu's line would be.
-    private struct Step: View {
+    /// A small round button: a step of the zoom, or the way back.
+    private struct Round: View {
         let symbol: String
         let help: String
         var shortcut: String? = nil
+        var size: CGFloat = 26
         let act: () -> Void
-
         @State private var hovering = false
 
         var body: some View {
             Button(action: act) {
                 Image(systemName: symbol)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(hovering ? Color.white : Color(nsColor: .labelColor))
-                    .frame(width: 22, height: 18)
-                    .background(
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(hovering ? MenuMetrics.selection : .clear)
-                    )
-                    .contentShape(Rectangle())
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .frame(width: size, height: size)
+                    .background(Color.primary.opacity(hovering ? 0.13 : 0.07), in: Circle())
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
             .onHover { hovering = $0 }
+            .animation(Motion.quick, value: hovering)
             .shortcutHelp(help, shortcut)
+            .accessibilityLabel(help)
+        }
+    }
+
+    /// The head of a step in: the way back, and where you are.
+    private struct Back: View {
+        let title: String
+        let act: () -> Void
+
+        init(_ title: String, act: @escaping () -> Void) {
+            self.title = title
+            self.act = act
+        }
+
+        var body: some View {
+            HStack(spacing: 10) {
+                Round(symbol: "chevron.left", help: "Back", size: 30, act: act)
+                Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(.primary)
+            }
+            .padding(.leading, 2).padding(.top, 2)
+        }
+    }
+
+    private struct Note: View {
+        let words: String
+        init(_ words: String) { self.words = words }
+        var body: some View {
+            Text(words)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 10).padding(.bottom, 4)
         }
     }
 }

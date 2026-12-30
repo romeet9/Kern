@@ -84,7 +84,7 @@ struct SearchApp: App {
         // shares, and a probe resized for a test once changed the size the
         // real window came back at. The other windows' frames are in
         // windows.json (see Windows.swift).
-        Window("Search", id: Browsers.sceneID) {
+        Window("Kern", id: Browsers.sceneID) {
             SceneRoot(slot: SceneSlot.shared)
         }
         .windowStyle(.hiddenTitleBar)
@@ -277,6 +277,7 @@ struct SearchApp: App {
                     .shortcut("view.reader")
                 Button("Float Video") { browser.toggleFloat() }
                     .shortcut("view.float")
+                Button(browser.sidePanelShown && browser.sidePanel == .claude ? "Close Claude" : "Show Claude") { browser.toggleClaudePanel() }
                 // Websites in the side panel, only once they are on
                 // (Settings › General).
                 if browser.prefs.sitesInPanel {
@@ -638,7 +639,7 @@ struct SearchApp: App {
             // (About.swift); then Check for Updates…, as in any Mac app, and
             // What's New…, this version's card again (idea 968).
             CommandGroup(replacing: .appInfo) {
-                Button("About Search") { AboutWindow.show() }
+                Button("About Kern") { AboutWindow.show() }
                 UpdateMenuItem()
                 Button("What's New…") { WhatsNew.showAgain(in: browser) }
                     .disabled(WhatsNew.current == nil)
@@ -689,14 +690,14 @@ private struct QuitAndHelp: Commands {
             }
         }
         CommandGroup(replacing: .appTermination) {
-            Button("Quit Search") {
+            Button("Quit Kern") {
                 if Links.shouldQuit() { NSApp.terminate(nil) }
             }
             .keyboardShortcut("q", modifiers: .command)
         }
         CommandGroup(replacing: .help) {
             Button("Send Feedback…") { Links.writeFeedback() }
-            Button("Search Website") { Links.openWebsite() }
+            Button("Kern on GitHub") { Links.openWebsite() }
             // For now, until the iPhone beta opens (IPhoneAsk.swift).
             if iphoneAsk {
                 Button(IPhoneAsk.menuTitle) { Browsers.frontBrowser.iphoneAsking = true }
@@ -827,6 +828,16 @@ struct ContentView: View {
             // alike. Edge to edge the column and the strip bring their own.
             // None over the Home background (chromeWash).
             if cards && !browser.glassy { SpaceWash(look: browser.chromeWash, mix: browser.washMix) }
+            // The page's colours, glowing from behind its card (Ambient.swift).
+            if cards && browser.hasAmbientLight {
+                AmbientLight(browser: browser, insets: cardInsets, corner: cardCorner)
+                    .modifier(ClaudeDims(browser: browser, lamp: ClaudeLamp.of(browser)))
+                    .transition(.opacity)
+            }
+            // Claude at work in the page (ClaudeLight.swift).
+            if cards && !browser.isPopup {
+                ClaudeLight(browser: browser, lamp: ClaudeLamp.of(browser), side: .behind, insets: cardInsets, corner: cardCorner)
+            }
 
             // One stage, always. It starts beside the column and under the
             // strip, not behind them — a page sliding beneath floating chrome
@@ -848,8 +859,7 @@ struct ContentView: View {
             // room before the column slides away reached past the window's
             // far edge with the card's own round corners, and the card's
             // edge was seen to grow out of the window and come back. Folded
-            // away, the card is the whole window, edge to edge, its corners
-            // square; it grows into that and back with the column's slide.
+            // away, the card keeps its gap and corners and is only wider.
             stage
                 .modifier(DevToolsStage(browser: browser))
                 // A line along the page's top says the page is coming, as
@@ -862,6 +872,13 @@ struct ContentView: View {
                     if browser.prefs.showsLoadingLine, fullscreenTab == nil, let tab = browser.active {
                         TabLoadingLine(tab: tab)
                             .padding(.horizontal, cardCorner)
+                    }
+                }
+                .overlay {
+                    if fullscreenTab == nil, !browser.isPopup {
+                        ClaudeLight(browser: browser, lamp: ClaudeLamp.of(browser), side: .inside, corner: cardCorner)
+                            .modifier(ClaudeSoftens(marks: ClaudeMarks.of(browser)))
+                        ClaudeOnPage(browser: browser, marks: ClaudeMarks.of(browser), corner: cardCorner)
                     }
                 }
                 .padding(.leading, sideOnRight ? laidFar + panelRoom : 0)
@@ -921,7 +938,7 @@ struct ContentView: View {
             }
             if toolbarShown {
                 Toolbar(browser: browser, prefs: browser.prefs, ground: rowGround,
-                        air: rowsInCard ? 8 : cards && !edgeToEdge ? 0 : 10)
+                        air: rowsInCard ? 8 : cards ? 0 : 10)
                     // Beside the side panel rather than over it, with
                     // Settings' toolbar for the page beside it on.
                     .padding(.leading, sideOnRight ? farGap + rowsPanelRoom : side - hiddenEdge)
@@ -995,9 +1012,8 @@ struct ContentView: View {
             still.disablesAnimations = true
             withTransaction(still) {
                 if away, sidebar {
-                    // Edge to edge once folded: the whole window, at once.
-                    room = CGSize(width: foldedWidth, height: cards && !barShown && !toolbarShown ? 0 : roomed.height)
-                    farRoom = 0
+                    room = CGSize(width: foldedWidth, height: roomed.height)
+                    farRoom = farGap
                 } else {
                     room = chrome
                     farRoom = farGap
@@ -1072,28 +1088,20 @@ struct ContentView: View {
     private var chrome: CGSize {
         let top = toolbarHeight + (barShown ? BookmarksBar.height : 0)
         if cards {
-            // Folded away, edge to edge (see `edgeToEdge`).
-            let gap = edgeToEdge ? 0 : Metrics.cardGap
+            let gap = Metrics.cardGap
             return CGSize(width: sidebar ? columnRoom : gap,
-                          height: rowsInCard ? gap + top : top > 0 ? top : gap)
+                          height: rowsInCard ? gap + top : band + top > 0 ? band + top : gap)
         }
         return CGSize(width: sidebar ? columnRoom : 0, height: band + top)
     }
 
     /// The column's width folded away: the room ⌘S gives the page before
     /// the column slides (see Browser.toggleFold).
-    private var foldedWidth: CGFloat { 0 }
+    private var foldedWidth: CGFloat { cards ? Metrics.cardGap : 0 }
 
-    /// The column folded away with the page as a card: the card takes the
-    /// whole window, with no gap around it and square corners. Out over the
-    /// page, the column is a card of its own (see Fold).
-    /// Not for a column hidden until the pointer reaches the edge
-    /// (Settings' Hide the column…): that is how it rests, and the page
-    /// keeps its card, gap, edge and corners (idea 1522).
-    private var edgeToEdge: Bool { cards && browser.folded && !browser.prefs.sideHides }
-
-    /// The card's corners: square edge to edge.
-    private var cardCorner: CGFloat { cards && !edgeToEdge ? Metrics.cardRadius : 0 }
+    /// The card's corners. The column folded away, the page is the card it
+    /// was, only wider: the same gap all round, the same round corners.
+    private var cardCorner: CGFloat { cards ? Metrics.cardRadius : 0 }
 
     /// Where the card lies in the window, animated with the column: what
     /// the column and the strip take, and the gaps beyond.
@@ -1116,8 +1124,10 @@ struct ContentView: View {
     private var spreads: Bool { browser.spacesSpread && sidebar && browser.showsSpaces }
     private var needsWidth: Bool { panelUp || spreads }
     private var columnRoom: CGFloat {
-        spreads ? SpacesSpread.width(browser.spaces.count, least: sideWidth, across: observedWidth,
-                                     place: browser.spreadShows) : sideWidth
+        (spreads ? SpacesSpread.width(browser.spaces.count, least: sideWidth, across: observedWidth,
+                                      place: browser.spreadShows) : sideWidth)
+            // Floating, a gap before it and one between it and the page.
+            + (browser.columnFloats ? 2 * Metrics.cardGap : 0)
     }
 
     /// The page as a card on the window's ground: with the tabs down the
@@ -1128,7 +1138,7 @@ struct ContentView: View {
     }
 
     /// The card's gap on the side away from the column, and along the bottom.
-    private var farGap: CGFloat { cards && !edgeToEdge ? Metrics.cardGap : 0 }
+    private var farGap: CGFloat { cards ? Metrics.cardGap : 0 }
 
     /// The side panel is up: an extension's page in it, the tab in front one
     /// that extension may see, and no page filling the screen.
@@ -1148,13 +1158,12 @@ struct ContentView: View {
 
     /// What the side panel takes from the page: its width, and the card's
     /// gap before it with the page as a card, or its hairline edge to edge.
-    /// Folded away, the panel goes edge to edge with the page.
     private var panelRoom: CGFloat {
         panelUp ? panelWidth + (panelCard ? Metrics.cardGap : 1) : 0
     }
 
     /// The side panel as a card: as the page is.
-    private var panelCard: Bool { cards && !edgeToEdge }
+    private var panelCard: Bool { cards }
 
     /// The rows above the page stop at the side panel, which rises beside
     /// them to the window's top (Preferences.panelToolbarBeside), as each
@@ -1170,7 +1179,7 @@ struct ContentView: View {
     /// the page's card would start with no rows at all.
     private var panelTop: CGFloat {
         guard panelBeside else { return chrome.height }
-        return cards ? (edgeToEdge ? 0 : Metrics.cardGap) : band
+        return cards ? Metrics.cardGap : band
     }
 
     /// The panel's own toolbar (SidePanelToolbar), its foot on the line of
@@ -1215,20 +1224,18 @@ struct ContentView: View {
     /// the page's card rather than on the window's ground above it (see
     /// Toolbar). Two pages side by side are each a card under the one row.
     private var rowsInCard: Bool {
-        toolbarShown && cards && !edgeToEdge && !browser.homeBehindChrome
+        false  // on the window's own ground, in glass (MacLook)
     }
 
-    /// Beside a card, the window's ground; folded away (⌘S), the page is the
-    /// whole window and the rows are on its ground, as in the card, never a
-    /// grey band across the top of it.
+    /// Beside a card, the window's ground.
     private var rowGround: RowGround {
-        rowsInCard ? .card : cards && !edgeToEdge ? .frame : .own
+        rowsInCard ? .card : cards ? .frame : .own
     }
 
-    /// The room the page is laid out to leave them. Off with live reflow
-    /// (the default), it is set without animation and takes the new room
-    /// once the slide is over (see `make(room:after:)`). With live reflow
-    /// on, the page follows `chrome` on every frame of the slide, so its
+    /// The room the page is laid out to leave them. With live reflow off, it
+    /// is set without animation and takes the new room once the slide is
+    /// over (see `make(room:after:)`). With it on (the default), the page
+    /// follows `chrome` on every frame of the slide, so its
     /// content reflows with the column. A column's edge held by the pointer
     /// and an icon-only turn are laid out once either way.
     private var roomed: CGSize {
@@ -1266,9 +1273,9 @@ struct ContentView: View {
             withTransaction(still) { room = CGSize(width: least, height: new.height) }
             return
         }
-        // The card's far gap coming back as the column does (see
-        // `edgeToEdge`): the page keeps the whole window until the slide is
-        // over, the card closing in over it.
+        // The card's far gap coming back (the window leaving full screen,
+        // the card turned on): the page keeps the whole window until the
+        // slide is over, the card closing in over it.
         let far = farGap
         let farComing = far > laidFar
         // Given already, with the chrome itself (see `immersing`).
@@ -1505,8 +1512,9 @@ struct ContentView: View {
         }
     }
 
-    var body: some View {
-        let _ = Bench.count("content")
+    // body in steps: in one expression it is more than the type checker
+    // of the command line tools will take.
+    private var bodyLayers: some View {
         window_
             // The column folded away, and out again at the edge (see Fold.swift).
             .overlay(alignment: sideOnRight ? .trailing : .leading) {
@@ -1515,6 +1523,11 @@ struct ContentView: View {
                 }
             }
             .overlay(alignment: .bottom) { bars }
+            .overlay {
+                if !browser.isPopup, fullscreenTab == nil {
+                    ClaudeCorner(browser: browser, outside: ClaudeOutside.of(browser), edge: cards ? Metrics.cardGap : 0)
+                }
+            }
             .overlay {
                 // The peeks over the page, and their Mission Control over the
                 // whole window: the layer knows where the page sits, so the
@@ -1572,6 +1585,10 @@ struct ContentView: View {
             .overlay(alignment: .topTrailing) {
                 if let job = browser.fileImport { ImportProgress(browser: browser, job: job) }
             }
+    }
+
+    private var bodyDressed: some View {
+        bodyLayers
             .environment(\.tabShortcutNumbers, browser.tabShortcutNumbers)
             // One gradient across the column, the bars and the ground alike.
             .environment(\.windowRoom, windowRoom)
@@ -1589,6 +1606,10 @@ struct ContentView: View {
             .padding(.top, browser.revealPush)
             .ignoresSafeArea()
             .background(windowSetup)
+    }
+
+    private var bodyFollowing: some View {
+        bodyDressed
             .onChange(of: browser.prefs.sidebar) { _, _ in
                 DispatchQueue.main.async { Lights.refresh(window); measureLights() }
             }
@@ -1598,6 +1619,7 @@ struct ContentView: View {
             }
             .onChange(of: browser.glassy) { _, _ in browser.paintGround(window) }
             .onChange(of: browser.prefs.glassPages) { _, _ in browser.paintGround(window) }
+            .onChange(of: browser.prefs.glassDark > ClearPages.dimmest) { _, _ in browser.paintGround(window) }
             .onChange(of: browser.fullScreen) { _, _ in browser.paintGround(window) }
             // Square corners with the column folded away (see WindowCorners):
             // from the moment ⌘S gives the page the column's room.
@@ -1623,6 +1645,10 @@ struct ContentView: View {
                 guard sideOnRight else { return }
                 DispatchQueue.main.async { Lights.refresh(window); measureLights() }
             }
+    }
+
+    private var bodyListening: some View {
+        bodyFollowing
             // Stepping away to another app: macOS draws its own resting
             // buttons, and on a light window they come out nearly white. Ours
             // go on in their place until the app comes back.
@@ -1668,6 +1694,10 @@ struct ContentView: View {
                     SecureInput.scheduleRelease()
                 }
             }
+    }
+
+    private var bodyFullScreen: some View {
+        bodyListening
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) { note in
                 if let window = ours(note) { browser.fullScreen = true; FullScreenReveal.of(window, browser: browser).entering(); resting?.isHidden = true }
             }
@@ -1704,6 +1734,11 @@ struct ContentView: View {
                 resting?.isHidden = true
                 browser.appBack()
             }
+    }
+
+    var body: some View {
+        let _ = Bench.count("content")
+        bodyFullScreen
             .onChange(of: browser.fieldShowing) { _, showing in
                 if showing {
                     DispatchQueue.main.async { browser.askFocus() }
@@ -2009,11 +2044,13 @@ struct ContentView: View {
         // its three doors sit on the lights' line.
         let edges = self.edges
         Lights.keep(window, centreX: { window in
-            browser.prefs.sidebar && browser.prefs.sidePosition == .right
-                ? window.frame.width - (edges.side ?? browser.prefs.columnWidth) + Lights.centre.x
-                : Lights.centre.x
+            let gap = !browser.columnFloats ? 0 : browser.prefs.iconColumn ? Metrics.cardGap : MacLook.lightsIn
+            let edge = browser.columnFloats ? Metrics.cardGap : 0
+            return browser.prefs.sidebar && browser.prefs.sidePosition == .right
+                ? window.frame.width - (edges.side ?? browser.prefs.columnWidth) - 2 * edge + gap + Lights.centre.x
+                : Lights.centre.x + gap
         }, vertical: { _ in browser.prefs.iconColumn }, drop: { _ in
-            browser.columnFloats ? Metrics.cardGap : 0
+            !browser.columnFloats ? 0 : browser.prefs.iconColumn ? Metrics.cardGap : MacLook.lightsDown
         }) { measureLights() }
         DispatchQueue.main.async { measureLights() }
 

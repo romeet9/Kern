@@ -47,7 +47,8 @@ enum WindowCorners {
         if natural[id] == nil {
             // Square already, and not by us: nothing to give back later.
             guard now > flat else { return }
-            natural[id] = now
+            // Round is Safari's round, not a bare window's (see system).
+            natural[id] = max(now, system)
         }
         guard let round = natural[id] else { return }
         let target = square ? flat : round
@@ -77,12 +78,18 @@ enum WindowCorners {
         RunLoop.main.add(timer, forMode: .common)
     }
 
-    /// The system's window radius, read once from a window never shown.
+    /// The radius macOS gives a window with a toolbar, as Safari's has: 26
+    /// on macOS 26, where a window without one, as this one is to AppKit,
+    /// gets 16. Search draws its own toolbar row, so it takes the corners
+    /// that go with one. Asked of a window never shown rather than written
+    /// down, so another macOS answers for itself.
     static let system: Double = {
         let probe = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                              backing: .buffered, defer: true)
         probe.isReleasedWhenClosed = false
+        probe.toolbar = NSToolbar(identifier: "corners")
+        probe.toolbarStyle = .unified
         return radius(of: probe)
     }()
 

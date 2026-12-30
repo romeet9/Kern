@@ -782,18 +782,16 @@ final class Browser: NSObject, ObservableObject {
     /// it again when it is gone back to (SettingsPanel.tabID). Not
     /// published: only the panel reads it, as it appears.
     var settingsQueries: [UUID: String] = [:]
-    /// How far down each Settings tab's sections were read, and which of
-    /// their Advanced were open, for the tab to open there again when it is
+    /// How far down each Settings tab's sections were read, for the tab to
+    /// open there again when it is
     /// gone back to: only the tab on screen is drawn, and it came back at
     /// the top of its section (reported by email). Not published either.
     var settingsScrolls: [String: CGFloat] = [:]
-    var settingsAdvanced: [UUID: Set<SettingsPanel.Page>] = [:]
 
     /// Switching away keeps the panel's place (#1655). A closed tab's
     /// ID is never used again, even by Reopen Closed Tab.
     func forgetSettings(for id: Tab.ID) {
         settingsQueries[id] = nil
-        settingsAdvanced[id] = nil
         guard !settingsScrolls.isEmpty else { return }
         for page in SettingsPanel.Page.allCases {
             settingsScrolls[SettingsPanel.scrollKey(tab: id, page: page)] = nil
@@ -882,7 +880,7 @@ final class Browser: NSObject, ObservableObject {
     var findStatus: String? {
         guard !needle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let result = findResult else { return nil }
-        guard result.available else { return "Search unavailable" }
+        guard result.available else { return "Kern unavailable" }
         if result.nativeFallback {
             if wholeWords && !result.wholeWordsAvailable { return "Whole words unavailable" }
             return result.found ? "Match found" : "No matches"
@@ -1518,7 +1516,7 @@ final class Browser: NSObject, ObservableObject {
             return
         }
         cardsChanged &+= 1
-        announce("\(offer.title) saved in Search")
+        announce("\(offer.title) saved in Kern")
     }
 
     func dropCardOffer() { cardOffering = nil }
@@ -2333,7 +2331,7 @@ final class Browser: NSObject, ObservableObject {
         let many = count == 1 ? "1 password" : "\(count) passwords"
         Ask.sure(
             count == 1 ? "Remove 1 Password?" : "Remove \(count) Passwords?",
-            detail: "They're taken out of your keychain. Only the passwords Search keeps are removed: password managers, other apps and other browsers keep theirs. This can't be undone.",
+            detail: "They're taken out of your keychain. Only the passwords Kern keeps are removed: password managers, other apps and other browsers keep theirs. This can't be undone.",
             confirm: "Remove",
             returnCancels: true
         ) { [weak self] in
@@ -2473,7 +2471,7 @@ final class Browser: NSObject, ObservableObject {
         } else {
             panel.allowedContentTypes = [.html, .commaSeparatedText, .plainText, .zip, .json]
             panel.prompt = "Bring In"
-            panel.message = "Choose bookmarks (.html), passwords (.csv), a Safari browsing data export (.zip), or a Search spaces or settings file (.json)."
+            panel.message = "Choose bookmarks (.html), passwords (.csv), a Safari browsing data export (.zip), or a Kern spaces or settings file (.json)."
         }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         if !replacing, takeSettingsFile(url) { return }
@@ -4322,7 +4320,7 @@ final class Browser: NSObject, ObservableObject {
     /// filling the screen is the window's to add (see ContentView.cards).
     /// Settings › Appearance › Window › Keep the card in full screen, off
     /// unless turned on, keeps it there too, as Arc and Zen do (#1152).
-    var asCards: Bool { prefs.sidebar && prefs.cards && (!fullScreen || prefs.cardsInFullScreen) }
+    var asCards: Bool { prefs.cards && (!fullScreen || prefs.cardsInFullScreen) }
     /// The extension a popup window was opened for (windows.create with
     /// type "popup"), or nil for a browser window. Such a window is small,
     /// the page under a thin line with its site; it is never saved, never
@@ -4395,12 +4393,12 @@ final class Browser: NSObject, ObservableObject {
             if prefs.bench {
                 Bench.shared.start(for: self)
             } else if prefs.benchRefused {
-                announce("“Let a script drive Search” was turned on outside Settings, and stays off")
+                announce("“Let a script drive Kern” was turned on outside Settings, and stays off")
             }
             if prefs.agents {
                 AgentControl.shared.start()
             } else if prefs.agentsRefused {
-                announce("“Let coding agents use Search” was turned on outside Settings, and stays off")
+                announce("“Let coding agents use Kern” was turned on outside Settings, and stays off")
             }
             welcoming = !prefs.welcomed
             newsShowing = WhatsNew.due(prefs: prefs, welcoming: welcoming)
@@ -4886,7 +4884,7 @@ final class Browser: NSObject, ObservableObject {
                 guard let self else { return }
                 if on {
                     Bench.shared.start(for: self)
-                    announce(Bench.shared.running ? "Scripts can drive Search — see ./bench" : "The bench couldn't open")
+                    announce(Bench.shared.running ? "Scripts can drive Kern — see ./bench" : "The bench couldn't open")
                 } else {
                     Bench.shared.stop()
                     announce("The bench is closed")
@@ -12171,13 +12169,26 @@ final class Browser: NSObject, ObservableObject {
     /// to be; at once if there is nothing to look at.
     func duskLook(_ tab: Tab, then: (() -> Void)? = nil) {
         guard let web = tab.built, let url = web.url, let host = Dusk.host(of: url),
-              Dusk.shared.unsure(host), !tab.dusked else { then?(); return }
+              !tab.dusked else { then?(); return }
+        guard Dusk.shared.unsure(host) else {
+            // Known light only since this page set out, from another tab of
+            // the same site: it came without the script, and stayed light.
+            if Dusk.shared.wanted(host) {
+                web.evaluateInSearch(Dusk.shared.update(for: host)) { _ in then?() }
+            } else {
+                then?()
+            }
+            return
+        }
         Dusk.look(at: web) { [weak self, weak tab] dark in
             MainActor.assumeIsolated {
-                guard let self, let tab, let dark, tab.built === web, web.url == url, Dusk.shared.unsure(host) else {
+                guard let self, let tab, let dark, tab.built === web, web.url == url else {
                     then?()
                     return
                 }
+                // Another tab of the same site was measured meanwhile, and
+                // the site is known now: this page goes by that.
+                guard Dusk.shared.unsure(host) else { return self.duskLook(tab, then: then) }
                 tab.duskNative = dark
                 // A private tab remembers nothing, not even this.
                 if !tab.shy { Dusk.shared.saw(host, dark: dark) }
@@ -13806,11 +13817,13 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
                 // Passkeys check the committed page, including here where
                 // the tab has no row yet (#1263).
                 page.didCommit()
+                ClearPages.arrived(webView)
                 page.applyRememberedZoom()
             }
             return
         }
         tab.didCommit()
+        ClearPages.arrived(webView)
         // A page arriving while the sign-in bar is up: the sign-in page itself,
         // or the first page after it. One look, a moment later (CaptivePortal).
         CaptivePortal.shared.learn(from: webView.url, in: tab.id)
@@ -13888,7 +13901,12 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         let tab = popupTab(for: webView)
         let look: (@escaping () -> Void) -> Void = { [weak self] done in
             guard let self, let tab else { return done() }
-            self.duskLook(tab, then: done)
+            // On the glass, whether it reads there first: what is clear on
+            // it is dark or light by that.
+            ClearPages.ask(tab.built) { [weak self] in
+                guard let self else { return done() }
+                self.duskLook(tab, then: done)
+            }
         }
         if let page = webView as? PageView { page.showFirstFrame(after: look) } else { look {} }
     }
@@ -13910,7 +13928,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         SessionCookies.pageFinished(in: webView.configuration.websiteDataStore)
         // A peek's or a small window's page, looked at again once it is in,
         // as a tab's is below; the rest is for the row's tabs only.
-        if anyTab(for: webView) == nil, let shown = popupTab(for: webView) { duskLook(shown) }
+        if anyTab(for: webView) == nil, let shown = popupTab(for: webView) { ClearPages.ask(webView) { [weak self] in self?.duskLook(shown) } }
         guard let tab = anyTab(for: webView), let url = tab.address else { return }
         if let response = tab.remoteMarkdownResponse {
             tab.remoteMarkdownResponse = nil
@@ -13922,7 +13940,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         tab.uncover()
         // And again once it has all come in, for a page that drew its look
         // late, or never had a first frame to say so.
-        duskLook(tab)
+        ClearPages.ask(webView) { [weak self, weak tab] in if let tab { self?.duskLook(tab) } }
         // The find bar still open over a page that has just come in: look
         // for the same words on it.
         if tab.id == activeID, finding, findSpec == nil,
@@ -14229,7 +14247,7 @@ extension Browser: WKDownloadDelegate {
     nonisolated static func staging(_ source: URL?, for file: URL) -> URL? {
         guard source?.scheme?.lowercased() == "blob" else { return nil }
         let files = FileManager.default
-        let folder = files.temporaryDirectory.appendingPathComponent("Search-page-file-\(UUID().uuidString)", isDirectory: true)
+        let folder = files.temporaryDirectory.appendingPathComponent("Kern-page-file-\(UUID().uuidString)", isDirectory: true)
         func volume(_ url: URL) -> NSObject? {
             (try? url.resourceValues(forKeys: [.volumeIdentifierKey]))?.volumeIdentifier as? NSObject
         }
@@ -14474,7 +14492,7 @@ extension Browser: WKDownloadDelegate {
     nonisolated static func markDownloaded(_ file: URL, from source: URL? = nil) {
         var file = file
         var properties = (try? file.resourceValues(forKeys: [.quarantinePropertiesKey]))?.quarantineProperties ?? [:]
-        properties[kLSQuarantineAgentNameKey as String] = "Search"
+        properties[kLSQuarantineAgentNameKey as String] = "Kern"
         properties[kLSQuarantineTypeKey as String] = kLSQuarantineTypeWebDownload as String
         var values = URLResourceValues()
         values.quarantineProperties = properties

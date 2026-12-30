@@ -2,9 +2,10 @@ import SwiftUI
 
 // Every line of Settings, written down once.
 //
-// Settings › each section draws its groups from this list, and the ⌘F
-// "Find a setting" field filters the same list, so a setting can't be on a
-// page and missing from the search, or the other way round. Each line says
+// Settings draws its pages from SettingsMap, which names the rows of this
+// list, and the ⌘F "Find a setting" field filters the same list, so a
+// setting can't be on a page and missing from the search, or the other way
+// round. Each line says
 // which keys it reads and writes (the bench's `settings` verb answers with
 // them, see Tests/settings_layout.py). The controls themselves are drawn in
 // Settings.swift; what a merged control does to the old keys is here, on
@@ -37,9 +38,10 @@ struct SettingsItem: Identifiable {
     let id: String
     let group: String
     let icon: String
-    let title: String
+    /// As its page has it (SettingsMap), where it is on one.
+    var title: String
     /// One short line, under ~90 characters.
-    let detail: String
+    var detail: String
     /// The rest of the story, behind the (i).
     var more: String? = nil
     /// The defaults keys the row reads and writes.
@@ -64,7 +66,16 @@ struct SettingsItem: Identifiable {
     /// A row with a button or a preference draws its lines below its control.
     var hasOwnControl: Bool { kind == .action || !keys.isEmpty }
 
+    /// The family its control is drawn with (Settings.swift, pageControl).
     var page: SettingsPanel.Page { SettingsIndex.group(group)?.page ?? .general }
+
+    /// The page it is on. A row the pages don't have is said to be on the
+    /// page of the first setting it held, or of its family.
+    var place: SettingsPanel.Page {
+        SettingsMap.spots[id]?.page
+            ?? SettingsIndex.lines(of: id).lazy.compactMap { SettingsMap.spots[$0.id]?.page }.first
+            ?? page.place
+    }
 }
 
 enum SettingsIndex {
@@ -143,6 +154,20 @@ enum SettingsIndex {
             return !applies(line, prefs)
         }
     }
+    /// What the find field shows: settings as their pages have them. A row
+    /// that only held others is not on a page any more; found, it stands
+    /// for those of them that were found, or for all of them.
+    static func onPages(_ found: [SettingsItem]) -> [SettingsItem] {
+        let ids = Set(found.map(\.id))
+        var seen = Set<String>()
+        return found.flatMap { item -> [SettingsItem] in
+            guard SettingsMap.spots[item.id] == nil else { return [item] }
+            let held = lines(of: item.id)
+            guard !held.isEmpty else { return [item] }
+            return held.contains { ids.contains($0.id) } ? [] : held
+        }
+        .filter { seen.insert($0.id).inserted }
+    }
     /// Rows their page keeps in sight, dimmed with what they need, rather
     /// than hiding while they don't apply: a switch that only works with
     /// another setting is easier to find beside it.
@@ -157,27 +182,27 @@ enum SettingsIndex {
     static let written: [SettingsItem] = [
         // General
         .init(id: "general.default", group: "browser", icon: "link.badge.plus",
-              title: "Open links from other apps", detail: "Make Search the browser Mail, Slack and the rest send links to",
+              title: "Open links from other apps", detail: "Make Kern the browser Mail, Slack and the rest send links to",
               words: ["default browser"]),
         .init(id: "mail.webmail", group: "browser", icon: "envelope",
               title: "Email links open in", detail: "Write in Gmail or another webmail, in a tab, instead of your mail app",
-              more: "Email (mailto:) links clicked in a page open the webmail's new message in a tab beside it, with the address, subject and text filled in. From a private tab too, in an ordinary tab, where you're signed in. Links from other apps, and Send Feedback, go there once Search opens email links.",
+              more: "Email (mailto:) links clicked in a page open the webmail's new message in a tab beside it, with the address, subject and text filled in. From a private tab too, in an ordinary tab, where you're signed in. Links from other apps, and Send Feedback, go there once Kern opens email links.",
               keys: ["mail.webmail"], words: ["email", "mailto", "gmail", "mail", "outlook", "fastmail", "proton", "webmail", "compose"]),
         .init(id: "mail.default", group: "browser", icon: "envelope.badge",
-              title: "Make Search open email links", detail: "So links from other apps open your webmail too",
+              title: "Make Kern open email links", detail: "So links from other apps open your webmail too",
               more: "macOS asks you to confirm. Pick another app in Mail › Settings › General › Default email reader to undo it.",
               words: ["email", "mailto", "gmail", "mail", "default email", "handler"], parent: "mail.webmail"),
         .init(id: "general.import", group: "browser", icon: "square.and.arrow.down.on.square",
               title: "Bring things over", detail: "Bookmarks, history, passwords and extensions from another browser",
-              more: "From another browser on this Mac, or from a file it exported. You can also save and restore Search settings here.",
+              more: "From another browser on this Mac, or from a file it exported. You can also save and restore Kern settings here.",
               words: ["import", "backup", "chrome", "safari", "arc", "migrate"]),
         .init(id: "general.settingsFile", group: "browser", icon: "doc.badge.gearshape",
-              title: "Search settings", detail: "Save or restore layout, tab, privacy and ad blocking choices",
+              title: "Kern settings", detail: "Save or restore layout, tab, privacy and ad blocking choices",
               more: "You can include custom filter rules and subscription addresses when exporting. Personal images, passwords, browsing history and shortcuts stay out of the file.",
               words: ["export settings", "import settings", "backup", "restore", "json", "preferences"], findOnly: true),
         .init(id: "general.exportSpaces", group: "browser", icon: "square.and.arrow.up.on.square",
               title: "Export spaces", detail: "Every space, its pins, folders and open tabs, to a file",
-              more: "A bookmarks file any browser imports, a folder per space with its pins and folders and its open tabs in a folder of their own; or Search's own spaces file, which keeps colours and icons and comes back in through Bring Things Over › File…. Also in File › Export Spaces….",
+              more: "A bookmarks file any browser imports, a folder per space with its pins and folders and its open tabs in a folder of their own; or Kern's own spaces file, which keeps colours and icons and comes back in through Bring Things Over › File…. Also in File › Export Spaces….",
               words: ["export", "backup", "spaces", "pins", "bookmarks", "html", "save", "leave", "moving"], findOnly: true),
         .init(id: "general.exportBookmarks", group: "browser", icon: "square.and.arrow.up",
               title: "Export bookmarks", detail: "A profile's bookmarks, to a file any browser imports",
@@ -185,21 +210,21 @@ enum SettingsIndex {
               words: ["export", "backup", "bookmarks", "html", "netscape", "save", "leave", "moving"], findOnly: true),
         .init(id: "icloud", group: "devices", icon: "icloud",
               title: "Sync with iCloud", detail: "Keeps tabs, pins, spaces and bookmarks the same on your iPhone and other Macs",
-              more: "Through your own iCloud, end to end encrypted: Search on your iPhone and your other Macs see this Mac's open tabs (under History and in the address field, as Tabs on Your Other Devices) and share its pins, spaces, bookmarks, search engine and look. Private tabs never go, nor your history, passwords, cookies or sign-ins. On for a new Search once you leave the welcome, where its switch is, so it can be turned off first; off for a Search you had before until you turn it on. Nothing leaves this Mac while it's off. The way to sync with your iPhone. With Sync Macs through a folder on as well, this Mac passes pins, spaces, bookmarks and settings between the two: your iPhone and a Mac on another iCloud account can share them through it.",
+              more: "Through your own iCloud, end to end encrypted: Kern on your iPhone and your other Macs see this Mac's open tabs (under History and in the address field, as Tabs on Your Other Devices) and share its pins, spaces, bookmarks, search engine and look. Private tabs never go, nor your history, passwords, cookies or sign-ins. On for a new Kern once you leave the welcome, where its switch is, so it can be turned off first; off for a Kern you had before until you turn it on. Nothing leaves this Mac while it's off. The way to sync with your iPhone. With Sync Macs through a folder on as well, this Mac passes pins, spaces, bookmarks and settings between the two: your iPhone and a Mac on another iCloud account can share them through it.",
               keys: ["icloud.sync"], words: ["restore bookmarks", "backup", "sync", "icloud", "iphone", "ios", "cloudkit", "other devices", "devices", "icloud tabs", "tabs on other devices", "handoff", "cloudkit sync", "iphone sync"]),
         .init(id: "icloud.erase", group: "devices", icon: "trash",
-              title: "Delete Search's data from iCloud", detail: "For every device. What is on each one stays, and sync turns off here",
+              title: "Delete Kern's data from iCloud", detail: "For every device. What is on each one stays, and sync turns off here",
               words: ["icloud", "delete", "erase", "remove", "sync"], parent: "icloud"),
         .init(id: "handoff", group: "devices", icon: "iphone.and.arrow.forward",
               title: "Handoff to your iPhone and iPad", detail: "The page in front comes up in their app switcher, as Safari's does",
-              more: "And at the end of the Dock on your other Macs. macOS carries the address to devices signed in to your Apple Account with Handoff on, in System Settings › General › AirDrop & Handoff on a Mac. Never a private tab or a space signed out of the others. Pages handed off from your iPhone open here when Search is your default browser.",
+              more: "And at the end of the Dock on your other Macs. macOS carries the address to devices signed in to your Apple Account with Handoff on, in System Settings › General › AirDrop & Handoff on a Mac. Never a private tab or a space signed out of the others. Pages handed off from your iPhone open here when Kern is your default browser.",
               keys: ["handoff"], words: ["handoff", "continuity", "iphone", "ipad", "devices", "app switcher", "multitasking"]),
         .init(id: "sync", group: "devices", icon: "folder.badge.gearshape",
               title: "Sync Macs through a folder", detail: "Keeps other Macs the same through a folder you choose. Macs only",
-              more: "The older way, from before Sync with iCloud: no iPhone and no open tabs, but no iCloud needed either, and every profile, not only Personal. Choose a folder your Macs share, in Dropbox or iCloud Drive for example, and turn this on with the same folder in Search on each Mac. Never your history, passwords, cookies, sign-ins or open tabs. No account and no server: only small files in that folder. With Sync with iCloud on as well, this Mac passes pins, spaces, bookmarks and settings between the two, so a Mac on another iCloud account reaches your iPhone through it (open tabs stay with iCloud).",
+              more: "The older way, from before Sync with iCloud: no iPhone and no open tabs, but no iCloud needed either, and every profile, not only Personal. Choose a folder your Macs share, in Dropbox or iCloud Drive for example, and turn this on with the same folder in Kern on each Mac. Never your history, passwords, cookies, sign-ins or open tabs. No account and no server: only small files in that folder. With Sync with iCloud on as well, this Mac passes pins, spaces, bookmarks and settings between the two, so a Mac on another iCloud account reaches your iPhone through it (open tabs stay with iCloud).",
               keys: ["sync.folder"], words: ["sync", "folder", "dropbox", "icloud drive", "other mac", "devices", "mac", "profiles", "legacy", "older"], advanced: true),
         .init(id: "quit.confirm", group: "browser", icon: "power",
-              title: "Confirm before quitting", detail: "Ask before ⌘Q or Quit Search closes the browser",
+              title: "Confirm before quitting", detail: "Ask before ⌘Q or Quit Kern closes the browser",
               keys: ["quit.confirm"], words: ["quit", "cmd q"], advanced: true),
         .init(id: "downloads.folder", group: "downloads", icon: "folder",
               title: "Save to", detail: "", keys: ["downloads"], words: ["download folder", "profile"]),
@@ -208,7 +233,7 @@ enum SettingsIndex {
               keys: ["downloads.ask"], within: "downloads.folder"),
         .init(id: "downloads.rememberFolder", group: "downloads", icon: "folder",
               title: "Remember the last download folder", detail: "Start each save sheet in the folder you last chose in this space",
-              more: "Search forgets the folder when it quits. Private downloads always start in the configured folder.",
+              more: "Kern forgets the folder when it quits. Private downloads always start in the configured folder.",
               keys: ["downloads.rememberFolder"], words: ["save", "location", "directory"], within: "downloads.folder"),
         .init(id: "downloads.extras", group: "downloads", icon: "arrow.down.to.line",
               title: "Downloads and local files", detail: "Downloads button, screenshots and Markdown previews",
@@ -222,7 +247,7 @@ enum SettingsIndex {
               keys: ["downloads.button"], advanced: true, within: "downloads.extras"),
         .init(id: "downloads.screenshots", group: "downloads", icon: "camera.viewfinder",
               title: "Show screenshots in Downloads", detail: "Screenshots you take with ⇧⌘3, ⇧⌘4 or ⇧⌘5 appear in the list, ready to drag onto a page",
-              more: "Search watches the folder your Mac saves screenshots to (the Desktop, unless you chose another in ⇧⌘5 › Options) and lists each new one as it lands. Nothing already there is listed, the files stay where they are, and nothing leaves your Mac. macOS may ask once whether Search can see that folder.",
+              more: "Kern watches the folder your Mac saves screenshots to (the Desktop, unless you chose another in ⇧⌘5 › Options) and lists each new one as it lands. Nothing already there is listed, the files stay where they are, and nothing leaves your Mac. macOS may ask once whether Kern can see that folder.",
               keys: [Screenshots.key],
               words: ["screenshot", "screen shot", "capture", "library", "arc", "desktop", "drag", "upload", "image"], advanced: true, within: "downloads.extras"),
         .init(id: "downloads.icons", group: "downloads", icon: "folder",
@@ -244,7 +269,7 @@ enum SettingsIndex {
         // Themes
         .init(id: "home.theme", group: "themes", icon: "photo.artframe",
               title: "Home background", detail: "Paint the blank tab: a colour, a gradient or your own picture",
-              more: "Off by default. Drawn once and kept, so it costs nothing while you browse, and only the blank tab shows it. A picture you choose is copied inside Search; nothing leaves your Mac.",
+              more: "Off by default. Drawn once and kept, so it costs nothing while you browse, and only the blank tab shows it. A picture you choose is copied inside Kern; nothing leaves your Mac.",
               keys: ["home.theme", "home.theme.image", "home.tuning", "home.theme.behindSidebar"],
               words: ["themes", "wallpaper", "background", "gradient", "colour", "color", "solid", "new tab", "image", "picture", "photo", "sidebar", "behind", "tab bar", "translucent", "field", "upper", "transparency", "see-through"],
               kind: .wide),
@@ -258,7 +283,7 @@ enum SettingsIndex {
               more: "Sites with a dark look of their own already follow it. ⇧⌘D for the site you're on, ⌥⇧⌘D to pause everywhere.",
               keys: ["pages.dusk"], words: ["dark", "dusk", "night"], parent: "look"),
         .init(id: "inspector.colors", group: "theme", icon: "hammer",
-              title: "Web Inspector", detail: "Colours like Chrome's, and dark even when Search is light",
+              title: "Web Inspector", detail: "Colours like Chrome's, and dark even when Kern is light",
               kind: .wide, advanced: true),
         .init(id: "inspector.chrome", group: "theme", icon: "paintpalette",
               title: "Chrome's colors in the Web Inspector",
@@ -266,7 +291,7 @@ enum SettingsIndex {
               more: "Off, the inspector is left as it comes. The panels and the tools stay Web Inspector's.",
               keys: ["inspector.chrome"], words: ["devtools", "inspect", "console", "chrome"], advanced: true, within: "inspector.colors"),
         .init(id: "inspector.dark", group: "theme", icon: "moon.stars",
-              title: "Keep the Web Inspector dark", detail: "The tools stay dark while Search is light",
+              title: "Keep the Web Inspector dark", detail: "The tools stay dark while Kern is light",
               more: "Off, it follows Appearance. Chrome's colors, when they're on, follow this too.",
               keys: ["inspector.dark"], words: ["devtools", "inspect", "console", "dark"], advanced: true, within: "inspector.colors"),
         .init(id: "tabs.layout", group: "window", icon: "sidebar.left",
@@ -295,7 +320,7 @@ enum SettingsIndex {
               keys: [Motion.slidesKey], words: ["animation", "animate", "smooth", "slide", "sidebar", "arc"], advanced: true, within: "window.column"),
         .init(id: "sidebar.liveReflow", group: "window", icon: "arrow.left.and.right",
               title: "Reflow the page while the column slides", detail: "The page follows the column on every frame, instead of resizing once it stops",
-              more: "Off, the page keeps its size while the column slides over it and takes its new room once the slide is over, as before. On, New Tab pages and websites reflow frame by frame with the column; heavy pages may drop frames while it does.",
+              more: "Off, the page takes its new width in one step, and the column slides over it. Turn it off if heavy pages stutter as the column comes and goes.",
               keys: [Preferences.liveReflowKey], words: ["live", "reflow", "resize", "smooth", "sidebar", "slide", "animation", "jank"], advanced: true, within: "window.column"),
         .init(id: "sidebar.foldIcons", group: "window", icon: "arrow.down.right.and.arrow.up.left",
               title: "⌘S makes the column icons only", detail: "The tabs stay in sight as a narrow column of icons; ⌘S again brings the titles back",
@@ -320,6 +345,10 @@ enum SettingsIndex {
               title: "The page as a card", detail: "A little room around the page, with rounded corners",
               more: "Off, the page reaches the window's edges and the column is white with its hairline.",
               keys: ["layout.cards"], words: ["edge to edge", "rounded", "margin"], kind: .wide, parent: "tabs.layout"),
+        .init(id: "layout.ambient", group: "window", icon: "light.max",
+              title: "Ambient light", detail: "The page's colours glow softly from behind it",
+              more: "Read from the page in front as you use it. A plain page has little of it, and a page edge to edge none.",
+              keys: ["layout.ambient"], words: ["glow", "halo", "ambilight", "colour", "color", "background", "gradient"], parent: "tabs.layout"),
         .init(id: "layout.cardsFullScreen", group: "window", icon: "arrow.up.left.and.arrow.down.right",
               title: "Keep the card in full screen", detail: "Off, the page goes edge to edge when the window fills the screen",
               keys: ["layout.cardsFullScreen"], words: ["full screen", "fullscreen", "card", "margin", "rounded", "zen", "arc"], advanced: true, within: "window.column"),
@@ -358,7 +387,7 @@ enum SettingsIndex {
               keys: ["address.floatingOnClick"], words: ["click", "address bar", "floating address", "center", "centre", "address field", "arc", "command bar"],
               parent: "address.shown", within: "address.shown"),
         .init(id: "address.siteOnly", group: "window", icon: "link",
-              title: "Show only the site in the address bar", detail: "searchbrowser.app, with a link before it that copies the whole address",
+              title: "Show only the site in the address bar", detail: "example.com, with a link before it that copies the whole address",
               more: "As Arc does with Show Full URLs off. A click on the address bar still gives you the whole address to type in.",
               keys: ["address.siteOnly"], words: ["address bar", "url", "domain", "host", "site", "full url", "short", "minimal", "copy link", "arc"],
               parent: "address.shown", within: "address.shown"),
@@ -397,7 +426,7 @@ enum SettingsIndex {
               parent: "address.shown", advanced: true),
         .init(id: "scrollbars.fade", group: "window", icon: "scroll",
               title: "Fade scroll bars when scrolling stops", detail: "Thin bars over the page that come up only as it scrolls, even with a mouse",
-              more: "As macOS draws them with a trackpad, whatever System Settings › Appearance › Show scroll bars says. Off, Search follows that setting.",
+              more: "As macOS draws them with a trackpad, whatever System Settings › Appearance › Show scroll bars says. Off, Kern follows that setting.",
               keys: ["scrollbars.fade"], words: ["scroll bar", "scrollbar", "scrollbars", "overlay", "fade", "hide", "auto hide", "when scrolling"], advanced: true),
         .init(id: "window.glass", group: "window", icon: "square.on.square.intersection.dashed",
               title: "Glass", detail: "You see what is behind the window, blurred, through the tabs and the frame",
@@ -405,8 +434,12 @@ enum SettingsIndex {
               keys: ["window.glass"], words: ["glass", "translucent", "transparent", "blur", "frosted", "vibrancy", "see through", "arc", "zen"]),
         .init(id: "window.glass.pages", group: "window", icon: "doc.on.doc",
               title: "Pages on the glass", detail: "Pages leave out the ground they draw under themselves",
-              more: "Where a site, or an extension's styles, leaves its own background out, the glass shows through the page. Most sites paint their own background and look the same.",
+              more: "Where a site, or an extension's styles, leaves its own background out, the glass shows through the page. Most sites paint their own background and look the same, and a site Kern has darkened always keeps one.",
               keys: ["window.glass.pages"], words: ["glass", "transparent", "see through", "page", "background", "zen internet", "extension"], within: "window.glass"),
+        .init(id: "window.glass.claude", group: "window", icon: "sidebar.right",
+              title: "Claude on the glass", detail: "Claude beside the page has the same background as the sidebar",
+              more: "Off, Claude stands on a solid background, so its answers are easier to read over a bright or busy desktop.",
+              keys: ["window.glass.claude"], words: ["claude", "glass", "transparent", "see through", "panel", "background", "sidebar", "ai", "chat"], within: "window.glass"),
         .init(id: "window.glass.dark", group: "window", icon: "circle.bottomhalf.filled",
               title: "Dark layer", detail: "Black over the glass, so text reads over a bright desktop",
               keys: ["window.glass.dark"], words: ["dark", "darker", "dim", "black", "contrast", "readable", "opacity", "glass"], within: "window.glass"),
@@ -421,11 +454,14 @@ enum SettingsIndex {
               keys: ["window.glass.grain"], words: ["grain", "noise", "texture", "glass"], parent: "window.glass", advanced: true),
         .init(id: "tabs.liquid", group: "tablook", icon: "drop.halffull",
               title: "Liquid Glass tab", detail: "The tab you're on sits under a pane of glass that slides to the next tab",
-              more: "It bends the tabs it passes over. Split pages keep their grey, and pinned squares in colour their own look; pinned squares follow Glass on pinned squares. Under Reduce Motion it goes straight to the tab you pick.",
+              more: "It bends the tabs it passes over. Split pages keep their grey; pinned squares follow Glass on pinned squares. Under Reduce Motion it goes straight to the tab you pick.",
               keys: ["tabs.liquid"], words: ["liquid glass", "liquid", "glass", "active tab", "selected tab", "animation", "wobble"], advanced: true),
         .init(id: "tabs.liquid.pins", group: "tablook", icon: "pin",
-              title: "Glass on pinned squares", detail: "The pinned square you're on sits under the glass too",
+              title: "Glass on pinned squares", detail: "The pinned squares are glass too, the one you're on brighter",
               keys: ["tabs.liquid.pins"], words: ["liquid glass", "glass", "pinned", "pin", "square"], advanced: true, within: "tabs.liquid"),
+        .init(id: "sidebar.twoLines", group: "tablook", icon: "list.bullet.below.rectangle",
+              title: "Two-line tabs", detail: "Each tab's site under its title in the column",
+              keys: ["sidebar.twoLines"], words: ["site", "address", "host", "domain", "subtitle", "compact", "height"], parent: "tabs.layout"),
         .init(id: "sidebar.roomy", group: "tablook", icon: "textformat.size.larger",
               title: "Roomier tabs", detail: "Taller rows, larger titles and bigger pinned squares in the column",
               keys: ["sidebar.roomy"], words: ["bigger", "larger", "text size", "accessibility"], parent: "tabs.layout"),
@@ -441,6 +477,9 @@ enum SettingsIndex {
               title: "Pinned square size", detail: "As many to a row as fit, or fewer and wider",
               keys: [Preferences.pinSizeKey], words: ["bigger", "larger", "wide", "wider", "pins", "pinned", "tiles", "grid", "zen", "per row", "essentials"],
               within: "sidebar.roomy"),
+        .init(id: "sidebar.barMenu", group: "tablook", icon: "ellipsis.circle",
+              title: "Keep buttons in a menu", detail: "Bookmarks, extensions, downloads and Settings behind three dots beside the address",
+              keys: ["sidebar.barMenu"], words: ["more", "dots", "ellipsis", "minimal", "clean", "simple", "footer", "bottom", "toolbar", "bookmarks", "extensions", "downloads"], advanced: true, within: "window.column"),
         .init(id: "sidebar.doorsUp", group: "tablook", icon: "rectangle.topthird.inset.filled",
               title: "Buttons at the top", detail: "Bookmarks, extensions and downloads beside back, forward and reload, when they fit",
               keys: ["sidebar.doorsUp"], words: ["minimal", "toolbar", "footer", "bottom", "icons", "clean"], advanced: true, within: "window.column"),
@@ -488,26 +527,14 @@ enum SettingsIndex {
               keys: ["sidebar.narrowIcons.helm"], words: ["back", "forward", "reload", "refresh", "navigation", "buttons", "strip", "narrow", "icons only", "collapsed"],
               advanced: true, within: "window.column"),
         .init(id: "sidebar.player", group: "tablook", icon: "play.circle",
-              title: "What's playing in other tabs", detail: "At the foot of the sidebar, to pause it, play it again or go to it",
-              more: "A tab playing sound while you're on another one shows above the sidebar's foot.",
+              title: "What's playing in other tabs", detail: "At the foot of the sidebar, to pause it, play it again or move along it",
+              more: "A tab playing sound while you look at another shows its title and a pause button there. Point at it for a slider and steps of 10 seconds; click the title to go to the tab, or right-click to mute it.",
               keys: ["sidebar.player"], words: ["media", "music", "now playing", "pause", "player", "sound", "audio"], kind: .note, findOnly: true),
-        .init(id: "sidebar.expandPlayers", group: "window", icon: "play.rectangle",
-              title: "Expand player on hover",
-              detail: "Seek, jump 10 seconds, change volume and control Spotify from the sidebar",
-              keys: ["sidebar.expandPlayers"], words: ["media", "video", "music", "seek", "volume", "spotify", "player", "hover"],
-              advanced: true, within: "window.column"),
         .init(id: SpotifyPlayer.settingKey, group: "window", icon: "music.note",
               title: "Spotify in the sidebar", detail: "The song playing in your Spotify app shows at the foot of the sidebar",
-              more: "Pause, play, skip or go back, or bring Spotify to the front from its row. macOS asks once whether Search may control Spotify; no Spotify account is connected. The Album art row loads the song's cover from Spotify's image server.",
+              more: "Pause it there, or point at it to move along the song or change it; click the title to bring Spotify to the front. macOS asks once whether Kern may control Spotify; no Spotify account is connected.",
               keys: [SpotifyPlayer.settingKey],
               words: ["spotify", "music", "now playing", "song", "track", "player", "pause", "play", "audio"], advanced: true, within: "window.column"),
-        .init(id: SpotifyRowStyle.key, group: "window", icon: "rectangle.portrait",
-              title: "Spotify row", detail: "Thin, or taller with the song’s album cover and two lines",
-              more: "Album art shows the track’s cover beside the song and artist on two lines, with the same previous, pause or play and next buttons. Thin keeps the single line and small Spotify icon.",
-              keys: [SpotifyRowStyle.key],
-              words: ["spotify", "row", "thin", "compact", "small", "thick", "tall", "large", "album", "album art",
-                      "artwork", "cover", "image", "picture", "gif", "two lines", "artist", "song"],
-              kind: .wide, advanced: true, within: "window.column"),
         .init(id: "glyph", group: "tablook", icon: "app",
               title: "Tabs show", detail: "A letter or the site's icon",
               more: "Beside the title, and on a pinned square.",
@@ -559,7 +586,7 @@ enum SettingsIndex {
               keys: [SwipeGlide.snappyKey], words: ["spaces", "spring", "snappy", "faster", "animation", "motion", "arc", "switch", "click", "shortcut"], advanced: true, within: "motion.extras"),
         .init(id: "motion.instant", group: "motion", icon: "bolt",
               title: "Reduce animations", detail: "Switching tabs, spaces and panels happens at once, without sliding or fading",
-              more: "For Search alone, whatever Reduce Motion in System Settings says. The tab ⌘1–⌘9 picks is lit at once, and the page shows at once.",
+              more: "For Kern alone, whatever Reduce Motion in System Settings says. The tab ⌘1–⌘9 picks is lit at once, and the page shows at once.",
               keys: [Motion.instantKey], words: ["animations", "motion", "instant", "faster", "reduce motion", "transitions"], advanced: true, within: "motion.extras"),
 
         // Tabs
@@ -702,13 +729,13 @@ enum SettingsIndex {
               advanced: true, within: "tabs.marks"),
         .init(id: "tabs.keepAwakeRing", group: "tabbar", icon: "sun.max",
               title: "Ring kept-awake tabs in their icon's colours", detail: "A ring in the favicon's colours on a tab kept awake, while it holds its page",
-              more: "The ring follows Keep This Site Awake on a site's card. A kept-awake tab you're on keeps its open look without one; one put down or asleep has none. A letter pin or one of Search's own pages gets a grey ring. Shown on rows and pinned squares.",
+              more: "The ring follows Keep This Site Awake on a site's card. A kept-awake tab you're on keeps its open look without one; one put down or asleep has none. A letter pin or one of Kern's own pages gets a grey ring. Shown on rows and pinned squares.",
               keys: ["tabs.keepAwakeRing"],
               words: ["ring", "kept awake", "keep awake", "keep this site awake", "awake", "icon", "icon colours", "icon colors", "colour", "color", "pins", "pinned", "squares", "rows", "favicon", "border", "outline", "sleep", "standby"],
               advanced: true, within: "tabs.marks"),
         .init(id: "pins.colours", group: "memory", icon: "paintpalette",
               title: "Pinned squares in colour", detail: "Sleeping squares don't dim; the one you're on has a border in its icon's colours",
-              more: "As in Arc: the square you're on is solid (white in a light window, dark grey in a dark one), and its border carries the icon's colours where they sit in it. A black logo gives a black border and one on a white tile a light grey; a letter, or one of Search's own pages, gets grey. The squares at the top of the column only.",
+              more: "As in Arc: the square you're on is solid (white in a light window, dark grey in a dark one), and its border carries the icon's colours where they sit in it. A black logo gives a black border and one on a white tile a light grey; a letter, or one of Kern's own pages, gets grey. The squares at the top of the column only.",
               keys: ["pins.colours"],
               words: ["arc", "pins", "pinned", "squares", "favorites", "favourites", "ring", "border", "outline", "colour", "color", "dim", "fade", "faded", "grey", "gray", "sleeping", "favicon"],
               advanced: true, within: "tabs.marks"),
@@ -718,7 +745,7 @@ enum SettingsIndex {
               keys: ["tabs.memory"], words: ["ram", "process", "memory usage", "hover"], advanced: true, within: "tabs.marks"),
         .init(id: "tabs.close.after", group: "memory", icon: "timer",
               title: "Close tabs you leave alone", detail: "Pinned, named and grouped tabs stay. ⇧⌘T brings one back",
-              more: "Counted from when you last left the tab, while Search is quit too. Private tabs, sound, calls and anything typed stay.",
+              more: "Counted from when you last left the tab, while Kern is quit too. Private tabs, sound, calls and anything typed stay.",
               keys: ["tabs.close.after"], words: ["auto close", "archive", "clean up"]),
         .init(id: "tabs.shortcuts", group: "tabbar", icon: "command",
               title: "Show tab numbers while ⌘ is held", detail: "Which tab each ⌘1–9 selects; with a button per space, ⌃ numbers the spaces",
@@ -745,7 +772,7 @@ enum SettingsIndex {
               advanced: true, within: "tabs.click"),
         .init(id: "tabs.clickKeepsName", group: "tabbar", icon: "character.textbox",
               title: "Clicking the tab you're on keeps its name", detail: "Its address is edited in the address bar above, or with ⌘L",
-              more: "With Always show the address bar on, in Settings › Appearance › Window: a click on the tab you're on leaves its title as it is, so the tabs stay a list of names. Rename is still in the tab's right-click menu, and Site Information… still shows the site card.",
+              more: "With Always show the address bar on, in Settings › Sidebar & Toolbar › Address bar: a click on the tab you're on leaves its title as it is, so the tabs stay a list of names. Rename is still in the tab's right-click menu, and Site Information… still shows the site card.",
               keys: ["tabs.clickKeepsName"],
               words: ["click", "tab name", "title", "keep name", "address bar", "edit address", "url", "sidebar", "rename", "arc"], advanced: true, within: "tabs.click"),
         .init(id: "tabs.clickRenames", group: "tabbar", icon: "pencil",
@@ -803,8 +830,8 @@ enum SettingsIndex {
               title: "Site shortcuts", detail: "A word before your search sends it to that site: \"yt cats\"",
               keys: ["search.keywords"], words: ["keyword", "bang"]),
         .init(id: "links.little", group: "links", icon: "rectangle.on.rectangle",
-              title: "Open links from other apps in", detail: "A quick look, or a tab in Search",
-              more: "A small window closes with Escape or becomes a tab with Open in Search (⌘O). A tab opens in the space your browser window shows. Space routing, the space chooser and reuse of open tabs still apply.",
+              title: "Open links from other apps in", detail: "A quick look, or a tab in Kern",
+              more: "A small window closes with Escape or becomes a tab with Open in Kern (⌘O). A tab opens in the space your browser window shows. Space routing, the space chooser and reuse of open tabs still apply.",
               keys: [Preferences.littleKey], words: ["little arc", "mini window", "external links", "browser tab", "last-used space"]),
         .init(id: "links.little.tabs", group: "links", icon: "arrow.right.square",
               title: "Go to a tab that has the page", detail: "A link from another app switches to that tab instead of opening the page again",
@@ -814,26 +841,26 @@ enum SettingsIndex {
               more: "A small switch in its corner makes an article light, dark or as the window is, kept for the next one.",
               keys: ["reader.follows"], words: ["reader", "dark"], kind: .note, findOnly: true),
         .init(id: "float.style", group: "video", icon: "pip",
-              title: "The floating video", detail: "Search's own window, or macOS's picture in picture",
-              more: "Search's window floats a video without a click and keeps its page alive in it. Picture in picture is the one Safari uses, with the system's controls.",
+              title: "The floating video", detail: "Kern's own window, or macOS's picture in picture",
+              more: "Kern's window floats a video without a click and keeps its page alive in it. Picture in picture is the one Safari uses, with the system's controls.",
               keys: ["float.style"], words: ["pip", "picture in picture", "mini player"]),
         .init(id: YouTubePiPSkip.key, group: "video", icon: "forward.end",
-              title: "Show YouTube’s Skip Ad in floating video", detail: "In Search’s window, when YouTube lets you skip the ad",
+              title: "Show YouTube’s Skip Ad in floating video", detail: "In Kern’s window, when YouTube lets you skip the ad",
               keys: [YouTubePiPSkip.key], words: ["youtube", "ads", "skip", "picture in picture", "pip"], within: "float.style"),
         .init(id: "float.own", group: "video", icon: "pip.exit",
-              title: "Float the video on its own", detail: "A playing video comes out when you leave its tab, or Search",
+              title: "Float the video on its own", detail: "A playing video comes out when you leave its tab, or Kern",
               more: "It goes back into its tab when you return, and stays put while its window is still in view on another screen. ⇧⌘P still floats one by hand. A Google Meet call has its own switch: Google Meet's own mini window.",
               keys: ["float.leave", "float.away"], words: ["pip", "picture in picture", "switch apps"], kind: .wide),
         .init(id: ScrolledPast.key, group: "video", icon: "arrow.down.to.line",
               title: "I scroll down the page", detail: "It goes into picture in picture while you read on, and back when you scroll to it",
-              more: "Once almost half of it is out of the page. Always picture in picture, whichever floating video is chosen: Search's window would take the page along. Its own button, or ⇧⌘P, brings the video back and scrolls to it.",
+              more: "Once almost half of it is out of the page. Always picture in picture, whichever floating video is chosen: Kern's window would take the page along. Its own button, or ⇧⌘P, brings the video back and scrolls to it.",
               keys: [ScrolledPast.key], words: ["pip", "picture in picture", "float", "scroll", "comments", "pop out"], within: "float.own"),
         .init(id: "float.minimize", group: "video", icon: "minus.circle",
               title: "Minimize the floating video", detail: "A button tucks the floating video small. The same button brings it back",
               keys: ["float.minimize"], words: ["minimize", "pip", "collapse", "small"], kind: .note, findOnly: true),
         .init(id: "meet.pip", group: "video", icon: "person.2.crop.square.stack",
               title: "Google Meet's own mini window", detail: "Leave a Meet call's tab and the call comes along in a small window, with Meet's buttons",
-              more: "As in Chrome: the call's tiles and Meet's own mute, camera and leave, in a corner over every app. It closes when you go back to the call, or with Meet's own back-to-tab button. Meet is told Search is Chrome, which it asks for.",
+              more: "As in Chrome: the call's tiles and Meet's own mute, camera and leave, in a corner over every app. It closes when you go back to the call, or with Meet's own back-to-tab button. Meet is told Kern is Chrome, which it asks for.",
               keys: ["meet.pip"], words: ["google meet", "meet", "picture in picture", "pip", "mini window", "call", "video call", "document picture-in-picture"], kind: .note, findOnly: true),
         .init(id: "media.click", group: "video", icon: "play.slash",
               title: "Auto-play", detail: "Whether videos start by themselves, and with their sound",
@@ -884,14 +911,14 @@ enum SettingsIndex {
               keys: ["hiding.shapes"], words: ["hide elements", "move", "resize", "drag", "size", "position", "zap", "arc", "boost"], advanced: true, within: "pages.extras"),
         .init(id: "sites.scripts", group: "pages", icon: "chevron.left.forwardslash.chevron.right",
               title: "Run your own page scripts", detail: "JavaScript files in your Scripts folder that declare where to run",
-              more: "Off by default. Put .js files with a @match header in Application Support/Search/Scripts. Scripts never run in private tabs or on Search's own pages.",
+              more: "Off by default. Put .js files with a @match header in Application Support/Kern/Scripts. Scripts never run in private tabs or on Kern's own pages.",
               keys: ["sites.scripts"], words: ["userscript", "user script", "user scripts", "greasemonkey", "tampermonkey", "violentmonkey", "javascript", "js", "script", "scripts", "match", "inject", "custom script"], kind: .wide, advanced: true, within: "pages.extras"),
         .init(id: "find.center", group: "pages", icon: "magnifyingglass",
               title: "Center matches when finding", detail: "⌘F scrolls off-screen matches to the middle and marks the current one in a yellow bubble",
               keys: ["find.center"], words: ["find", "cmd f", "center", "middle", "scroll", "animation"], advanced: true, within: "pages.extras"),
         .init(id: "sites.styles", group: "pages", icon: "paintbrush",
               title: "Your own style for a site", detail: "Change how a site looks with rules of your own: View › Edit Site Style…",
-              more: "Applied as you type, to every page of that site, as Arc's Boosts. CSS only: Search never runs script you write in a page. Off, every style is kept but none is worn.",
+              more: "Applied as you type, to every page of that site, as Arc's Boosts. CSS only: Kern never runs script you write in a page. Off, every style is kept but none is worn.",
               keys: ["sites.styles"], words: ["boost", "boosts", "css", "style", "stylesheet", "customize", "custom css", "arc", "theme"], findOnly: true),
         .init(id: "pages.120", group: "pages", icon: "speedometer",
               title: "Pages at 120 Hz", detail: "Smoother scrolling on screens that can. On power spares the battery",
@@ -954,16 +981,16 @@ enum SettingsIndex {
               keys: [Preferences.spreadDoorKey],
               words: ["spaces", "all", "overview", "expand", "side by side", "columns", "panels", "spread", "footer", "bottom"], advanced: true, within: "spaces.extras"),
         .init(id: "spaces.spreadPages", group: "spaces", icon: "sidebar.left",
-              title: "Search's own pages beside the spaces", detail: "Bookmarks, Downloads, Settings, History and Archive in the panels' place",
+              title: "Kern's own pages beside the spaces", detail: "Bookmarks, Downloads, Settings, History and Archive in the panels' place",
               more: "⌘, ⇧⌘J, History, Archived Tabs and the bookmarks list come up there too while the spaces are out, rather than in a tab behind them. Spaces brings the panels back.",
               keys: [Preferences.spreadPagesKey],
               words: ["spaces", "side by side", "tray", "bookmarks", "downloads", "settings", "history", "archive", "panel", "spread"], advanced: true, within: "spaces.extras"),
         .init(id: "profiles", group: "spaces", icon: "person.2",
               title: "Profiles", detail: "Spaces with their own sign-ins, history and bookmarks",
-              more: "In windows of their own, unless Profiles in one window is on. Passwords and settings are shared. Separating extensions takes effect after you restart Search. Existing extensions stay in the first profile. The arrows beside each profile change their order, which the numbered shortcuts follow.",
+              more: "In windows of their own, unless Profiles in one window is on. Passwords and settings are shared. Separating extensions takes effect after you restart Kern. Existing extensions stay in the first profile. The arrows beside each profile change their order, which the numbered shortcuts follow.",
               words: ["profile", "accounts", "work", "personal", "reorder", "order", "shortcuts", "rename", "delete", "remove", "manage"], kind: .action),
         .init(id: "profiles.extensions", group: "spaces", icon: "puzzlepiece.extension",
-              title: "Separate extensions by profile", detail: "Each profile has its own extensions and their data after you restart Search",
+              title: "Separate extensions by profile", detail: "Each profile has its own extensions and their data after you restart Kern",
               more: "Your current extensions stay in your first profile. Add the ones you want in each other profile in Settings › Extensions. Turn this off and restart to share the first profile’s extensions again. The other profiles keep their data.",
               keys: ["profiles.extensions"], words: ["profiles", "extensions", "password manager", "work", "personal"], parent: "profiles", within: "profiles"),
         .init(id: "profiles.oneWindow", group: "spaces", icon: "macwindow",
@@ -989,15 +1016,15 @@ enum SettingsIndex {
               keys: ["pins.sameTab"], words: ["shared pins", "video", "playback", "scroll"], advanced: true, within: "spaces.extras"),
         .init(id: "pins.keep", group: "pins", icon: "pin.circle",
               title: "Pins keep their site", detail: "Links elsewhere open over the pin, and ⌘W takes it back home",
-              more: "As in Arc and Safari: a link from a pin to another site opens in a peek over it, and a pin closed with ⌘W, or left open when Search quits, comes back at the page it was pinned at. With Links from pinned tabs open in a new tab on, those links open as tabs instead of peeks.",
+              more: "As in Arc and Safari: a link from a pin to another site opens in a peek over it, and a pin closed with ⌘W, or left open when Kern quits, comes back at the page it was pinned at. With Links from pinned tabs open in a new tab on, those links open as tabs instead of peeks.",
               keys: ["pins.home", "pins.peek"], words: ["pinned tabs", "go home", "reset pin"], kind: .note, findOnly: true),
         .init(id: "pins.list", group: "pins", icon: "list.bullet.rectangle",
-              title: "Pinned rows", detail: "Pins as rows under the squares, and Clear over the rest",
-              more: "As in Arc: squares for the sites you live in, rows for pages you keep, and a line over the rest with Clear. Right-click a tab to pin it as a row. A row taken away from its page goes back with a click on its icon.",
+              title: "Pinned rows", detail: "Pins with their names under the squares, two across, and Clear over the rest",
+              more: "As in Arc: squares for the sites you live in, names for pages you keep, two to a line and in their site's colour when you point at one or open it, and a line over the rest with Clear. In folders they are rows. Right-click a tab to pin it as a row. A row taken away from its page goes back with a click on its icon.",
               keys: ["pins.list"], words: ["arc", "pinned", "back to pinned page", "reset pin", "favicon", "go home"], parent: "tabs.layout"),
         .init(id: "pins.listedTiles", group: "pins", icon: "square.grid.2x2",
               title: "Listed pins as tiles", detail: "The space's own pins as a bare tile grid, as Zen's Essentials",
-              more: "Under the squares every space keeps. Off unless turned on: with Pinned rows they stay tall rows. Pin folders and pins inside them stay as rows. Tiles are clear at rest and grey under the pointer or when live.",
+              more: "Under the squares every space keeps. Off unless turned on: with Pinned rows they stand two across with their names. Pin folders and pins inside them stay as rows. Tiles are clear at rest and grey under the pointer or when live.",
               keys: [Preferences.listedPinsTilesKey],
               words: ["zen", "essentials", "tiles", "grid", "bare", "transparent", "listed", "pinned rows", "squares"],
               parent: "pins.list", within: "pins.list"),
@@ -1029,7 +1056,7 @@ enum SettingsIndex {
               advanced: true, within: "pins.folderPeek"),
         .init(id: "pins.folderKeepsOpen", group: "pins", icon: "eye",
               title: "Open pins stay under a folded folder", detail: "Its pages you have open stay listed under its heading, as in Arc, until ⌘W",
-              more: "A folded pin folder keeps listing, under its heading, its own pins that are open, and those Search put to sleep after a while or that you put to sleep. One closed with ⌘W, or not opened since Search started, goes back in, still in the folder. Those in a folder inside it stay listed too, and live folders are left as they are. Off, only the page you are on shows under a folded folder.",
+              more: "A folded pin folder keeps listing, under its heading, its own pins that are open, and those Kern put to sleep after a while or that you put to sleep. One closed with ⌘W, or not opened since Kern started, goes back in, still in the folder. Those in a folder inside it stay listed too, and live folders are left as they are. Off, only the page you are on shows under a folded folder.",
               keys: ["pins.folderKeepsOpen"],
               words: ["arc", "folder", "folded", "collapsed", "open", "opened", "loaded", "awake", "visible", "keep", "pinned folder", "tabs"],
               advanced: true, within: "pins.folderPeek"),
@@ -1093,7 +1120,7 @@ enum SettingsIndex {
               title: "Show a note after updates", detail: "A short card the first time a new version opens",
               keys: [Preferences.updateNoteKey], words: ["update", "updates", "what's new", "whats new", "popup", "pop-up", "card", "release notes", "after update"]),
         .init(id: "start.fresh", group: "opening", icon: "sunrise",
-              title: "When Search opens", detail: "On a New Tab page, pins, groups and named tabs still come back; last time's others don't",
+              title: "When Kern opens", detail: "On a New Tab page, pins, groups and named tabs still come back; last time's others don't",
               keys: [Preferences.freshKey], words: ["restore", "session", "startup", "fresh window", "continue where you left off", "new tab page"]),
 
         // Spaces › Shared sign-ins: a line in the Spaces row, opening the
@@ -1115,12 +1142,12 @@ enum SettingsIndex {
               keys: ["passwords.fill"], words: ["autofill", "login"]),
         .init(id: "passwords.fill.prove", group: "passwords", icon: "touchid",
               title: "Ask for Touch ID before filling", detail: "Or your Mac's password, before a saved password goes into a page",
-              more: "Once you've said yes, Search doesn't ask again for a minute, until your Mac sleeps or locks. Apple Passwords and extensions ask in their own way.",
+              more: "Once you've said yes, Kern doesn't ask again for a minute, until your Mac sleeps or locks. Apple Passwords and extensions ask in their own way.",
               keys: ["passwords.fill.prove"], words: ["touch id", "authenticate", "autofill", "lock", "biometric", "fingerprint", "password", "secure"],
               parent: "passwords.fill"),
         .init(id: "passwords.messages", group: "passwords", icon: "message",
               title: "Offer codes from Messages", detail: "Choose a code suggested by macOS to fill a verification field",
-              more: "In regular tabs on HTTPS sites. Search doesn’t read your conversations. For SMS, the text must arrive in Messages on this Mac.",
+              more: "In regular tabs on HTTPS sites. Kern doesn’t read your conversations. For SMS, the text must arrive in Messages on this Mac.",
               keys: ["passwords.messages"], words: ["iMessage", "SMS", "OTP", "2FA", "autofill", "verification code"],
               within: "passwords.fill"),
         .init(id: "passkeys", group: "passwords", icon: "person.badge.key",
@@ -1128,7 +1155,7 @@ enum SettingsIndex {
               keys: ["passkeys"], words: ["webauthn", "touch id"]),
         .init(id: "passwords.apple", group: "apple", icon: "applelogo",
               title: "Passwords from Apple's Passwords app", detail: "Accounts and verification codes appear when Fill in sign-ins is on",
-              more: "Unofficial. Search talks to the helper Apple made for its Chrome extension, as that extension. Never in private tabs.",
+              more: "Unofficial. Kern talks to the helper Apple made for its Chrome extension, as that extension. Never in private tabs.",
               keys: ["passwords.apple"], words: ["icloud keychain", "apple"]),
         .init(id: "passwords.generate", group: "apple", icon: "key.fill",
               title: "Suggest strong passwords",
@@ -1137,14 +1164,14 @@ enum SettingsIndex {
               keys: ["passwords.generate"], words: ["generate password", "sign up", "icloud keychain"],
               within: "passwords.apple"),
         .init(id: "passwords.apple.keep", group: "apple", icon: "timer",
-              title: "Stay connected after Search quits", detail: "No new code when Search opens again or updates, until you disconnect",
-              more: "A small process of Search's own keeps Apple's helper running while Search is closed, and only Search can reach it. Disconnect or turning Apple Passwords off ends it. A restart of the Mac asks for the code again.",
+              title: "Stay connected after Kern quits", detail: "No new code when Kern opens again or updates, until you disconnect",
+              more: "A small process of Kern's own keeps Apple's helper running while Kern is closed, and only Kern can reach it. Disconnect or turning Apple Passwords off ends it. A restart of the Mac asks for the code again.",
               keys: ["passwords.apple.keep"], words: ["apple passwords", "code", "pairing", "relaunch", "restart", "keep"],
               within: "passwords.apple"),
         .init(id: "passwords.apple.save", group: "apple", icon: "square.and.arrow.down",
               title: "Save passwords to Apple Passwords",
               detail: "Offer to save or update accounts on HTTPS sites when connected",
-              more: "With Offer to save passwords on, Search asks before saving a new account or updating a matching password.",
+              more: "With Offer to save passwords on, Kern asks before saving a new account or updating a matching password.",
               keys: ["passwords.apple.save"], words: ["save password", "icloud keychain", "destination"],
               within: "passwords.apple"),
         .init(id: "contacts.fill", group: "forms", icon: "person.crop.rectangle",
@@ -1152,8 +1179,8 @@ enum SettingsIndex {
               more: "A click fills the rest of the form's empty boxes too. Only your own card is read, and macOS asks first.",
               keys: ["contacts.fill"], words: ["autofill", "address", "email", "phone", "name", "contacts", "me card"]),
         .init(id: "cards.fill", group: "forms", icon: "creditcard",
-              title: "Cards and addresses saved in Search", detail: "Under a checkout's card and address boxes, after Touch ID",
-              more: "Cards stay in this Mac's keychain, never synced, and their security code is never kept. Each fill asks for Touch ID or your Mac's password (a yes lasts a minute for that site). Only the card's own boxes get it, on the page or a known payment service's frame such as Stripe's. Never in private tabs. After a payment, Search offers to save the card you typed.",
+              title: "Cards and addresses saved in Kern", detail: "Under a checkout's card and address boxes, after Touch ID",
+              more: "Cards stay in this Mac's keychain, never synced, and their security code is never kept. Each fill asks for Touch ID or your Mac's password (a yes lasts a minute for that site). Only the card's own boxes get it, on the page or a known payment service's frame such as Stripe's. Never in private tabs. After a payment, Kern offers to save the card you typed.",
               keys: ["cards.fill"], words: ["credit card", "debit card", "payment", "checkout", "autofill", "wallet", "visa", "mastercard", "address", "shipping", "billing"],
               within: "contacts.fill"),
 
@@ -1176,7 +1203,7 @@ enum SettingsIndex {
               keys: ["privacy.gpc"], words: ["gpc", "do not sell", "do not track", "dnt", "global privacy control"]),
         .init(id: "privacy.httpsFirst", group: "blocking", icon: "lock",
               title: "Try HTTPS first, and notice Wi-Fi sign-ins", detail: "Loads the secure version of a page when the site has one",
-              more: "HTTPS first: where a site hasn't HTTPS, the page loads as asked. Local addresses (localhost, .test, .local, IP addresses) are left as they are. Wi-Fi sign-in: with it on, Search checks (one request to captive.apple.com over http, one to 8.8.8.8 over https) only when the network changes or a page fails to load, then shows a bar offering the login page. Off, nothing runs.",
+              more: "HTTPS first: where a site hasn't HTTPS, the page loads as asked. Local addresses (localhost, .test, .local, IP addresses) are left as they are. Wi-Fi sign-in: with it on, Kern checks (one request to captive.apple.com over http, one to 8.8.8.8 over https) only when the network changes or a page fails to load, then shows a bar offering the login page. Off, nothing runs.",
               keys: ["privacy.httpsFirst", "network.captivePortal"], words: ["https", "https only", "https first", "secure", "upgrade", "http", "wifi", "wi-fi", "captive", "portal", "login", "sign in", "hotspot", "gateway"]),
         .init(id: "notifications.ask", group: "permissions", icon: "bell.badge",
               title: "Let sites ask to send notifications", detail: "Only a site you allow reaches your Mac's notifications",
@@ -1250,7 +1277,7 @@ enum SettingsIndex {
               keys: ["keys.escapeStops"], words: ["escape", "esc", "stop", "stop loading", "cancel", "loading", "safari", "keyboard"], advanced: true, within: "mouse.habits"),
         .init(id: "media.keepKeys", group: "mouse", icon: "playpause",
               title: "Keep media keys on a paused tab", detail: "The play key and AirPods stay on the tab you paused instead of handing back after 10 s",
-              more: "Off, Search hands the media keys back ten seconds after a pause in the background so another music app can take them. Turn this on if you listen in Search and pressing play would otherwise open Apple Music.",
+              more: "Off, Kern hands the media keys back ten seconds after a pause in the background so another music app can take them. Turn this on if you listen in Kern and pressing play would otherwise open Apple Music.",
               keys: ["media.keepKeys"], words: ["media keys", "play", "pause", "airpods", "now playing", "apple music", "youtube music", "spotify", "audio"], advanced: true, within: "mouse.habits"),
         .init(id: "swipe.taps", group: "mouse", icon: "hand.tap",
               title: "Trackpad taps on back and forward swipes", detail: "A tap when a swipe is far enough to go, a lighter one when it steps back",
@@ -1284,33 +1311,33 @@ enum SettingsIndex {
               keys: ["swipe.history"], words: ["gesture", "trackpad", "back"], kind: .note, findOnly: true),
         .init(id: "launcher.on", group: "anywhere", icon: "rectangle.and.text.magnifyingglass",
               title: "Open the address field from any app", detail: "A key of your own raises it over the app you're in, as Spotlight does",
-              more: "Return opens what you typed in a new tab of Search's window in front, or goes to the tab that already has it, and brings Search forward. Escape, a click outside or the key again puts it away and leaves you where you were. With a window of Search's in front, the key is left to the page: ⌘L is the field there.",
+              more: "Return opens what you typed in a new tab of Kern's window in front, or goes to the tab that already has it, and brings Kern forward. Escape, a click outside or the key again puts it away and leaves you where you were. With a window of Kern's in front, the key is left to the page: ⌘L is the field there.",
               keys: ["launcher.on", "launcher.key"],
               words: ["spotlight", "launcher", "global", "hotkey", "shortcut", "quick search", "raycast", "alfred", "anywhere"]),
         .init(id: "launcher.key", group: "anywhere", icon: "keyboard",
               title: "Key", detail: "Press it in any app to bring the address field up",
               keys: ["launcher.key"], words: ["hotkey", "global shortcut", "shift command space"], parent: "launcher.on"),
         .init(id: "launcher.inSearch", group: "anywhere", icon: "macwindow.on.rectangle",
-              title: "Also with Search in front", detail: "Your key brings the same field up over Search's window too",
-              more: "One key for the address field everywhere. Off, with a window of Search's in front the key is the page's, and ⌘L is the field there.",
+              title: "Also with Kern in front", detail: "Your key brings the same field up over Kern's window too",
+              more: "One key for the address field everywhere. Off, with a window of Kern's in front the key is the page's, and ⌘L is the field there.",
               keys: ["launcher.inSearch"], words: ["hotkey", "global shortcut", "search focused", "in front", "everywhere", "launcher", "spotlight"], within: "launcher.on"),
         .init(id: "launcher.little", group: "anywhere", icon: "macwindow",
-              title: "Open in a small window", detail: "Return opens the page in a small window over the app you're in, not in Search's window",
-              more: "As links from other apps can (Settings › Browsing › Links): a small window with the page and Open in Search, to read and close or to keep, off to the right of the screen. A page already open in a tab, picked from the list, still goes to its tab. With this on, the key brings the field up in Search too.",
+              title: "Open in a small window", detail: "Return opens the page in a small window over the app you're in, not in Kern's window",
+              more: "As links from other apps can (Settings › General › Links from other apps): a small window with the page and Open in Kern, to read and close or to keep, off to the right of the screen. A page already open in a tab, picked from the list, still goes to its tab. With this on, the key brings the field up in Kern too.",
               keys: ["launcher.little"], words: ["little arc", "little window", "small window", "quick look", "option command n"], parent: "launcher.on", within: "launcher.on"),
 
         // About
         .init(id: "updates.version", group: "updates", icon: "arrow.down.app",
-              title: "Updates", detail: "Checked every hour on its own", words: ["version", "update"]),
+              title: "Updates", detail: "New versions are on Kern's GitHub page", words: ["version", "update"]),
         .init(id: "updates.auto", group: "updates", icon: "arrow.triangle.2.circlepath",
-              title: "Install updates on its own", detail: "Off, Search tells you and waits for Install",
+              title: "Install updates on its own", detail: "Off, Kern tells you and waits for Install",
               keys: [Updater.installKey], words: ["automatic updates"]),
         .init(id: "updates.notice", group: "updates", icon: "arrow.down.circle",
               title: "Show when an update is ready", detail: "\"Update ready\" and Restart at the foot of the column, or a pill by the tabs",
-              more: "Only while a new version is waiting. Its × or right-click › Hide puts it away until the next version; Restart is also in the Search menu.",
+              more: "Only while a new version is waiting. Its × or right-click › Hide puts it away until the next version; Restart is also in the Kern menu.",
               keys: [UpdateNotice.key], words: ["update ready", "restart to update", "update notice", "new version"], kind: .note, findOnly: true),
         .init(id: "about.feedback", group: "updates", icon: "envelope",
-              title: "Found something wrong?", detail: "Opens a draft with the version already in it", words: ["bug", "feedback", "report"]),
+              title: "Found something wrong?", detail: "Opens a new issue on GitHub, with the version already in it", words: ["bug", "feedback", "report"]),
         .init(id: "about.notes", group: "updates", icon: "sparkles",
               title: "What's new", detail: "Every version's notes, newest first", words: ["release notes", "changelog"]),
         // An email field each, never sent without a press (OptIn.swift).
@@ -1321,7 +1348,7 @@ enum SettingsIndex {
               keys: [OptIn.joinedKey],
               words: ["newsletter", "email", "mailing list", "subscribe", "news", "updates by email"], kind: .wide),
         .init(id: "news.iphone", group: "news", icon: "iphone",
-              title: "Search for iPhone beta", detail: "Ask for the iPhone beta, sent to your email",
+              title: "Kern for iPhone beta", detail: "Ask for the iPhone beta, sent to your email",
               more: "Your email goes to searchbrowser.app with the word app-settings, for your beta access and now and then news about the beta. Every email has a link to stop them. This Mac remembers only that you asked, never the address.",
               keys: [OptIn.betaKey],
               words: ["iphone", "ios", "beta", "testflight", "mobile", "phone", "email"], kind: .wide),
@@ -1340,7 +1367,7 @@ enum SettingsIndex {
               words: ["developer mode", "dev mode", "localhost", "local", "127.0.0.1", "dev server", "full url", "full address",
                       "cache", "disable cache", "hard reload", "inspector", "devtools", "web developer"], advanced: true),
         .init(id: "bench", group: "developer", icon: "terminal",
-              title: "Let a script drive Search", detail: "Lets a program on this Mac control tabs of its own, for testing",
+              title: "Let a script drive Kern", detail: "Lets a program on this Mac control tabs of its own, for testing",
               more: "Its tabs open beside yours with a flask on them. See ./bench.",
               keys: ["bench"], words: ["automation", "script", "developer", "socket"], advanced: true),
         // A line of the row above, not a row of its own (#2668).
@@ -1349,8 +1376,8 @@ enum SettingsIndex {
               more: "Only an http or https address, or about:blank, and only in a browser window's tabs: never a private tab or window, nor a small window. Each app still needs your permission in System Settings › Privacy & Security › Automation.",
               keys: ["scripting.setURL"], words: ["applescript", "automation", "script", "url", "focus", "block sites", "raycast"], advanced: true, within: "bench"),
         .init(id: "agents", group: "developer", icon: "cursorarrow.rays",
-              title: "Let coding agents use Search", detail: "Claude Code, Codex or Hermes can ask to browse in tabs of its own, while you watch",
-              more: "Each time one connects, the window asks you first, unless you ticked “Always allow” for it — offered only for Claude Code's own `claude`, signed by Anthropic; kept 30 days at most and 7 after its last use, never with your tabs, and asked again after you press Stop; forget it here. Nothing is drawn over the page: the tab it works in wears a small dot, and Stop is on the column's foot (or the tab strip) and in File › Stop Agent (⌃⌥⌘.) until it goes. It works in tabs of its own; your tabs it can read only if you tick “Let it see my open tabs”, and never uses. It never sees passwords, card numbers, one-time codes, private tabs, cookies or Settings, and can't download or choose files. It connects through a file on this Mac only, never the network: claude mcp add search -- /path/to/Search/search-mcp.",
+              title: "Let coding agents use Kern", detail: "Claude Code, Codex or Hermes can ask to browse in tabs of its own, while you watch",
+              more: "Each time one connects, the window asks you first, unless you ticked “Always allow” for it — offered only for Claude Code's own `claude`, signed by Anthropic; kept 30 days at most and 7 after its last use, never with your tabs, and asked again after you press Stop; forget it here. Nothing is drawn over the page: the tab it works in wears a small dot, and Stop is on the column's foot (or the tab strip) and in File › Stop Agent (⌃⌥⌘.) until it goes. It works in tabs of its own; your tabs it can read only if you tick “Let it see my open tabs”, and never uses. What is typed in password, card and code fields is left out of what it reads, but its pictures show the page whole, with nothing blacked out. It never sees private tabs, cookies or Settings, and can't download or choose files. It connects through a file on this Mac only, never the network: claude mcp add search -- /path/to/Kern/search-mcp.",
               keys: ["agents"],
               words: ["agent", "ai", "claude", "claude code", "codex", "hermes", "mcp", "automation", "computer use", "developer"]),
 
@@ -1412,7 +1439,18 @@ enum SettingsIndex {
               keys: ["float.flicks"], words: ["flick", "corner"], kind: .note, findOnly: true),
     ]
 
-    static let items = written.filter(offered)
+    static let items = written.filter(offered).map(named)
+
+    /// A setting in the words its page has for it. What it was called before
+    /// still finds it.
+    private static func named(_ item: SettingsItem) -> SettingsItem {
+        guard let spot = SettingsMap.spots[item.id] else { return item }
+        var new = item
+        new.title = spot.title
+        new.detail = spot.detail
+        new.words += [item.title, item.detail, spot.page.title]
+        return new
+    }
 
     /// Rows for a feature this Mac's WebKit doesn't have aren't listed at
     /// all, on the page or in the find field (see Privacy.swift).
@@ -1434,13 +1472,14 @@ enum SettingsIndex {
     /// single letter, at the start of one of its words (a lone "d" was in
     /// 175 of the rows, every one of them drawn at the first key).
     static func find(_ typed: String) -> [SettingsItem] {
-        let words = typed.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
+        let words = typed.lowercased().replacingOccurrences(of: "’", with: "'")
+            .split(whereSeparator: \.isWhitespace).map(String.init)
         guard !words.isEmpty else { return [] }
         let bytes = words.map { Array($0.utf8) }
         return sought
             .filter { row in
                 zip(words, bytes).allSatisfy { word, bytes in
-                    word.count == 1 ? row.starts.contains(word.first!) : Self.holds(row.hay, bytes)
+                    word.count == 1 && (word.first!.isLetter || word.first!.isNumber) ? row.starts.contains(word.first!) : Self.holds(row.hay, bytes)
                 }
             }
             .map(\.item)
@@ -1470,7 +1509,7 @@ enum SettingsIndex {
                 // A row under Advanced is found by that word too.
                 let hay = ([item.title, item.detail, item.more ?? "", group(item.group)?.title ?? "", page.title,
                             item.advanced ? "advanced" : ""]
-                    + item.words + item.keys).joined(separator: " ").lowercased()
+                    + item.words + item.keys).joined(separator: " ").lowercased().replacingOccurrences(of: "’", with: "'")
                 let starts = Set(hay.split { !$0.isLetter && !$0.isNumber }.compactMap(\.first))
                 return (item, hay, starts, (order.firstIndex(of: page) ?? 0, groupIndex[item.group] ?? 0))
             }
@@ -1493,13 +1532,14 @@ enum SettingsIndex {
         case "pages.dusk": return prefs.look != .light || prefs.darkensPages
         case "inspector.dark": return prefs.look != .dark
         case YouTubePiPSkip.key: return prefs.floatStyle == .search
-        case SpotifyRowStyle.key: return prefs.showsSpotifyPlayer && prefs.sidebar && !prefs.sideIcons
-        case "sidebar.roomy", "sidebar.player", "sidebar.expandPlayers", "sidebar.spotify", "sidebar.doorsUp", "sidebar.foldButton", "sidebar.narrowIcons", "sidebar.arc": return prefs.sidebar && !prefs.sideIcons
+        case "sidebar.roomy": return prefs.sidebar && !prefs.sideIcons && !prefs.twoLineTabs
+        case "sidebar.barMenu": return prefs.sidebar && !prefs.doorsUp
+        case "sidebar.twoLines", "sidebar.player", "sidebar.spotify", "sidebar.doorsUp", "sidebar.foldButton", "sidebar.narrowIcons", "sidebar.arc": return prefs.sidebar && !prefs.sideIcons
         case "sidebar.narrowIcons.helm": return prefs.sidebar && !prefs.sideIcons && prefs.narrowsToIcons && !prefs.toolbar && prefs.helmDoors > 0
         // Above the page with the address, the doors aren't in the column;
         // one alone never goes down to a row of its own (it would under 116).
         case "sidebar.evenHelm": return prefs.sidebar && !prefs.sideIcons && !prefs.toolbar && prefs.helmDoors >= 2
-        case "sidebar.roomy.squares": return prefs.sidebar && !prefs.sideIcons && prefs.roomyTabs
+        case "sidebar.roomy.squares": return prefs.sidebar && !prefs.sideIcons && prefs.roomyTabs && !prefs.twoLineTabs
         case "pins.corner", "pins.size": return prefs.sidebar && !prefs.sideIcons
         case "tabs.sleep.selfSaving", PageLimit.key: return prefs.sleepsTabs
         case "downloads.twice": return !prefs.asksWhereToSave
@@ -1507,6 +1547,7 @@ enum SettingsIndex {
         case "sidebar.hides", "sidebar.slides", "sidebar.liveReflow", "layout.cards", "pins.list": return prefs.sidebar
         case "extensions.atAddress": return prefs.sidebar && !prefs.iconColumn && prefs.addressLine && !prefs.toolbar
         case "extensions.atTop": return prefs.extensionsAtTopOffered
+        case "layout.ambient": return prefs.cards && !prefs.glass
         case "layout.cardsFullScreen": return prefs.sidebar && prefs.cards
         case "sidebar.floating": return prefs.sidebar && !prefs.cards
         case "window.squareFolded": return prefs.sidebar
@@ -1521,9 +1562,13 @@ enum SettingsIndex {
         case "tabs.liquid": return LiquidTab.available && !(prefs.sidebar && prefs.sideIcons)
         case "tabs.liquid.pins": return LiquidTab.available && prefs.liquidTabs && !(prefs.sidebar && prefs.sideIcons)
         case "window.glass.style": return prefs.glass && GlassStyle.liquidAvailable
-        case "window.glass.pages", "window.glass.dark": return prefs.glass
-        // With spaces on they are in the space's Colour…, beside its colour.
-        case "window.glass.clear", "window.glass.grain": return prefs.glass && !prefs.usesSpaces
+        // No update feed and no mailing list of Kern's own yet.
+        case "updates.auto", "updates.notice": return Updater.hasFeed
+        case "news.updates", "news.iphone": return OptIn.on
+        case "window.glass.pages", "window.glass.dark", "window.glass.claude": return prefs.glass
+        // In a space's Colour… too, beside its colour.
+        case "window.glass.clear", "window.glass.grain": return prefs.glass
+        case "privacy.httpsFirst": return HTTPSFirst.possible
         case "pins.folders", "pins.slash", "pins.listedTiles", "pins.folderKeepsOpen": return prefs.sidebar && prefs.listsPins
         case "pins.folderPeek": return prefs.sidebar || prefs.usesTabGroups
         case "tabs.preview": return prefs.sidebar
@@ -1559,7 +1604,7 @@ enum SettingsIndex {
         case "links.peek.stays", "links.peek.mission": return prefs.peeksLinks || prefs.pinsPeek
         case "tabs.dropOnto": return prefs.sidebar
         case "tabs.splitRow": return prefs.sidebar && prefs.splitsOnDrop
-        case "launcher.key", "launcher.inSearch": return prefs.launcher
+        case "launcher.key", "launcher.inSearch", "launcher.little": return prefs.launcher
         case "pages.capture.copyOnly": return prefs.capturesPages
         case "icloud.erase": return ICloudSync.shared.on
         case InWindowFullScreen.key: return InWindowFullScreen.available
@@ -1573,10 +1618,10 @@ enum SettingsIndex {
     /// Passwords page still hides the switch (#2745).
     @MainActor private static func strongPasswordHint(_ prefs: Preferences) -> String? {
         guard #available(macOS 15.4, *) else { return "Needs macOS 15.4 or later" }
-        if !prefs.applePasswords { return "Turn on Passwords from Apple's Passwords app" }
+        if !prefs.applePasswords { return "Turn on Use Apple Passwords" }
         if !prefs.fillsPasswords { return "Turn on Fill in sign-ins" }
         if !prefs.savesPasswords { return "Turn on Offer to save passwords" }
-        if !prefs.savesToApplePasswords { return "Turn on Save passwords to Apple Passwords" }
+        if !prefs.savesToApplePasswords { return "Turn on Save new passwords there" }
         return nil
     }
 
@@ -1587,13 +1632,10 @@ enum SettingsIndex {
         if item.id == "passwords.generate", let hint = strongPasswordHint(prefs) { return hint }
         // Not a `case … where`: its condition would hold for the last name only.
         if ["window.glass.dark", "window.glass.clear", "window.glass.grain"].contains(item.id), !prefs.glass {
-            return "Only with Glass on, in Appearance › Window"
+            return "Turn on Glass window in Appearance › Glass"
         }
         if item.id == "extensions.atTop", !(prefs.addressLine && prefs.sidebar && !prefs.toolbar) {
-            return "Only with Always show the address bar on and Address bar position set to Sidebar"
-        }
-        if item.id == SpotifyRowStyle.key, prefs.sidebar, !prefs.sideIcons, !prefs.showsSpotifyPlayer {
-            return "Turn on Spotify in the sidebar"
+            return "Only with Always show the address bar on and its position in the sidebar"
         }
         return needs(item)
     }
@@ -1602,54 +1644,58 @@ enum SettingsIndex {
     static func needs(_ item: SettingsItem) -> String {
         switch item.id {
         case "passwords.generate": return item.more ?? item.detail
-        case "pages.dusk": return "Only while Search isn't set to Light"
-        case "inspector.dark": return "Only while Search isn't set to Dark"
-        case "downloads.rememberFolder": return "Turn on Ask where to save each file in General › Downloads"
-        case YouTubePiPSkip.key: return "Choose Search’s window under Browsing › The floating video"
-        case "toolbar.left", "tabs.compact", "address.width", "window.top": return "Only with the tabs across the top"
-        case "bookmarks.extras": return "Only with the bookmarks bar shown"
-        case "tabs.click": return "Only with titles in the column or tabs across the top"
-        case "sidebar.roomy", "sidebar.doorsUp", "sidebar.foldButton", "sidebar.narrowIcons", "sidebar.arc": return "Only with titles in the column"
-        case "sidebar.narrowIcons.helm": return "Only with Narrow to icons on and back, forward or reload beside the tabs"
-        case "sidebar.evenHelm": return "Only with titles in the column and two or more of back, forward and reload in it"
-        case "sidebar.roomy.squares": return "Only with Roomier tabs on and titles in the column"
-        case "pins.corner", "pins.size": return "Only with titles in the column"
-        case "extensions.atAddress": return "Only with the address in the column"
-        case "extensions.atTop": return "Only with titles in the column, Buttons at the top off and the extensions button shown"
-        case "address.floatingOnCommand", "address.floatingOnClick": return "Only with Always show the address bar on"
-        case "tabs.livePages": return "Only with Same tabs in every window on"
+        case "privacy.httpsFirst": return "Needs a newer macOS"
+        case "pages.dusk": return "Only while the theme isn’t Light"
+        case "inspector.dark": return "Only while the theme isn’t Dark"
+        case "downloads.rememberFolder": return "Turn on Ask where to save each file"
+        case YouTubePiPSkip.key: return "Choose Kern’s player first"
+        case "toolbar.left", "tabs.compact", "address.width", "window.top": return "Only with tabs at the top"
+        case "bookmarks.extras": return "Turn on Show above the page"
+        case "tabs.click": return "Not when the sidebar shows only icons"
+        case "sidebar.barMenu": return "Not with the buttons moved to the top"
+        case "sidebar.roomy": return "Turn off Show the site under each title"
+        case "sidebar.twoLines", "sidebar.doorsUp", "sidebar.foldButton", "sidebar.narrowIcons", "sidebar.arc": return "Only with tabs at the side, with their titles"
+        case "sidebar.narrowIcons.helm": return "Turn on Drag it narrow to show only icons"
+        case "sidebar.evenHelm": return "Only with two or more of back, forward and reload in the sidebar"
+        case "sidebar.roomy.squares": return "Turn on Larger rows"
+        case "pins.corner", "pins.size": return "Only with tabs at the side, with their titles"
+        case "extensions.atAddress": return "Only with the address in the sidebar"
+        case "extensions.atTop": return "Only with bookmarks and downloads at the bottom, and the extensions button shown"
+        case "address.floatingOnCommand", "address.floatingOnClick": return "Turn on Always show the address bar"
+        case "tabs.livePages": return "Turn on Same tabs in every window"
         case "address.paneToolbars": return "Only with Split View on and the address bar above the page"
         case "address.panelBeside": return "Only with the address bar above the page"
-        case "address.panelToolbar": return "Only with A toolbar for the page beside the Side Panel on"
-        case "tabs.liquid": return LiquidTab.available ? "Only with titles in the column, or the tabs across the top" : "Liquid Glass needs macOS 26"
-        case "window.glass.style": return GlassStyle.liquidAvailable ? "Only with Glass on" : "Liquid Glass needs macOS 26"
-        case "window.glass.clear", "window.glass.grain": return "With spaces on, in the space's menu › Colour…"
-        case "sidebar.foldIcons", "sidebar.foldStays": return "Only with the column down a side and not hidden until the edge"
-        case "sidebar.icons.pills": return "Only with ⌘S makes the column icons only on"
-        case "layout.cardsFullScreen": return "Only with the tabs down a side and The page as a card on"
-        case "sidebar.floating": return "Only with the tabs down a side and Edge to edge"
+        case "address.panelToolbar": return "Turn on Keep it beside the side panel"
+        case "tabs.liquid": return LiquidTab.available ? "Not when the sidebar shows only icons" : "Liquid Glass needs macOS 26"
+        case "window.glass.style": return GlassStyle.liquidAvailable ? "Turn on Glass window" : "Liquid Glass needs macOS 26"
+        case "window.glass.clear", "window.glass.grain": return "Turn on Glass window"
+        case "sidebar.foldIcons", "sidebar.foldStays": return "Turn off Hide until I point at the edge"
+        case "sidebar.icons.pills": return "Only when ⌘S turns the sidebar into icons"
+        case "layout.ambient": return "Only with the page as a card, and Glass window off"
+        case "layout.cardsFullScreen": return "Only with tabs at the side and the page as a card"
+        case "sidebar.floating": return "Only with tabs at the side and the page edge to edge"
         case "icloud.erase": return "Only while Sync with iCloud is on"
-        case "tabs.clickKeepsName": return "Only with the address bar always shown, and titles in the column or tabs across the top"
-        case "tabs.clickRenames": return "Only with titles in the column or tabs across the top"
+        case "tabs.clickKeepsName": return "Turn on Always show the address bar"
+        case "tabs.clickRenames": return "Not when the sidebar shows only icons"
         case "profiles.extensions": return "Needs macOS 15.4 or later and more than one profile"
         case "profiles.oneWindow": return "Only with more than one profile"
-        case "spaces.links", "links.ask", "spaces.buttons", "spaces.spread", "spaces.wrap", "spaces.heading", "pins.sameTab", "signins.manage": return "Only with Spaces on"
-        case "spaces.dots", "spaces.plus": return "Only with One button per space on"
-        case "spaces.buttons.everyProfile": return "Only with One button per space and Profiles in one window on"
-        case "spaces.spreadPages": return "Only with Every space side by side on"
-        case "sidebar.player", "sidebar.expandPlayers", "sidebar.spotify", SpotifyRowStyle.key: return "Only with titles in the sidebar"
-        case "tabs.frontBeside", "tabs.newAfterCurrent": return "Only with New tab position on After current"
-        case "newtab.recent", "newtab.arc": return "Only with the new tab in a floating field"
-        case "mail.default": return "Only with a webmail chosen for email links"
-        case "links.peek.stays", "links.peek.mission": return "Only when links or pins open peeks"
-        case "tabs.splitRow": return "Only with Drop a tab onto another to split them on"
-        case "launcher.key", "launcher.inSearch": return "Only with the address field from any app on"
-        case "bookmarks.side": return "Only with the bookmarks bar shown and the tabs down a side"
-        case "bookmarks.side.reuse": return "Only with the bookmarks bar in the sidebar"
-        case "pins.folderPeek": return "Only with the tabs down a side or tab groups on"
-        case "pins.slash", "pins.listedTiles", "pins.folderKeepsOpen": return "Only with Pinned rows on"
-        case "fullscreen.keepsWindow": return "Only when Full screen in this window is off"
-        default: return "Only with the tabs down a side"
+        case "spaces.links", "links.ask", "spaces.buttons", "spaces.spread", "spaces.wrap", "spaces.heading", "pins.sameTab", "signins.manage": return "Turn on Use spaces"
+        case "spaces.dots", "spaces.plus": return "Turn on A button for each space"
+        case "spaces.buttons.everyProfile": return "Turn on A button for each space, and Show every profile in one window"
+        case "spaces.spreadPages": return "Turn on Button to show every space at once"
+        case "sidebar.player", "sidebar.spotify": return "Only with tabs at the side, with their titles"
+        case "tabs.frontBeside", "tabs.newAfterCurrent": return "Only when new tabs open after the current tab"
+        case "newtab.recent", "newtab.arc": return "Turn on Open a floating field over the page"
+        case "mail.default": return "Choose a website for email links first"
+        case "links.peek.stays", "links.peek.mission": return "Choose a click for Peek at a link with"
+        case "tabs.splitRow": return "Turn on Drop one tab on another to split"
+        case "launcher.key", "launcher.inSearch", "launcher.little": return "Turn on Search from any app"
+        case "bookmarks.side": return "Turn on Show above the page, with tabs at the side"
+        case "bookmarks.side.reuse": return "Turn on Show in the sidebar"
+        case "pins.folderPeek": return "Only with tabs at the side"
+        case "pins.slash", "pins.listedTiles", "pins.folderKeepsOpen": return "Turn on Show pins as rows with names"
+        case "fullscreen.keepsWindow": return "Turn off Stay on this desktop"
+        default: return "Only with tabs at the side"
         }
     }
 }
@@ -1922,6 +1968,7 @@ extension SettingsIndex {
             "tabs.livePages": prefs.movesLivePages,
             "sidebar.slides": prefs.slidesColumn,
             "sidebar.liveReflow": prefs.liveReflow,
+            "window.glass.claude": prefs.glassClaude,
             "always": [
                 "splitView": prefs.splitView, "tabs.groups": prefs.usesTabGroups,
                 "panel.sites": prefs.sitesInPanel, "translate": PageTranslator.enabled,
@@ -2014,6 +2061,9 @@ extension SettingsIndex {
         case "sidebar.slides":
             guard let on = value as? Bool else { return false }
             prefs.slidesColumn = on
+        case "window.glass.claude":
+            guard let on = value as? Bool else { return false }
+            prefs.glassClaude = on
         case "sidebar.liveReflow":
             guard let on = value as? Bool else { return false }
             prefs.liveReflow = on
@@ -2070,7 +2120,7 @@ extension SettingsIndex {
     }
 
     static func describe(_ item: SettingsItem) -> [String: Any] {
-        ["id": item.id, "page": item.page.rawValue, "group": item.group,
+        ["id": item.id, "page": item.page.rawValue, "place": item.place.rawValue, "group": item.group,
          "groupTitle": group(item.group)?.title ?? "", "title": item.title, "detail": item.detail,
          "keys": item.keys, "findOnly": item.findOnly, "note": item.kind == .note,
          "parent": item.parent ?? "", "advanced": item.advanced, "within": item.within ?? ""]

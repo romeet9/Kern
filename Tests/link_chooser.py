@@ -775,7 +775,7 @@ def test_one_space_opens_as_today(t):
     t.ok("with one space in all: a link opens in its small window, unasked",
          little()["littles"] == [url] and chooser().get("shown") is False, (little()["littles"], chooser()))
     st = little()
-    t.ok("and it says Open in Search, with no menu", st.get("openIn") == "Open in Search" and st.get("openInOthers") == [],
+    t.ok("and it says Open in Search, with no menu", st.get("openIn") == "Open in Kern" and st.get("openInOthers") == [],
          (st.get("openIn"), st.get("openInOthers")))
 
 

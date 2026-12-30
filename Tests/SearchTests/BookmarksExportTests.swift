@@ -73,7 +73,7 @@ final class BookmarksExportTests: XCTestCase {
         var tidied = BookmarksFile.parse(BookmarksFile.html(list.roots))
         tidied.removeFirst()
         tidied[0].title = "Kept"
-        XCTAssertEqual(list.replace(with: tidied, from: "Search Bookmarks"), 1)
+        XCTAssertEqual(list.replace(with: tidied, from: "Kern Bookmarks"), 1)
         XCTAssertEqual(list.roots.map(\.title), ["Kept"], "nothing merged: what the tidying took out stays out")
         XCTAssertFalse(list.contains(URL(string: "https://old.example/")!))
         XCTAssertTrue(list.contains(URL(string: "https://also.example/")!))
@@ -85,15 +85,15 @@ final class BookmarksExportTests: XCTestCase {
         defer { list.retire() }
         list.adopt(sample())
         let again = BookmarksFile.parse(BookmarksFile.html(sample()))
-        let took = list.take(again, from: "Search Bookmarks")
+        let took = list.take(again, from: "Kern Bookmarks")
         XCTAssertEqual(took.added, 0, "the same file merged adds nothing")
         XCTAssertEqual(list.count, Bookmarks.count(sample()))
     }
 
     func testTheFileIsNamedForItsProfileOnlyWhenThereAreSeveral() {
         let work = Profile(id: UUID(), name: "Work", home: UUID())
-        XCTAssertEqual(Browser.bookmarksFileName(work, several: false), "Search Bookmarks.html")
-        XCTAssertEqual(Browser.bookmarksFileName(work, several: true), "Search Bookmarks (Work).html")
+        XCTAssertEqual(Browser.bookmarksFileName(work, several: false), "Kern Bookmarks.html")
+        XCTAssertEqual(Browser.bookmarksFileName(work, several: true), "Kern Bookmarks (Work).html")
     }
 
     /// Before a file takes their place, the bookmarks here are kept in
@@ -105,7 +105,7 @@ final class BookmarksExportTests: XCTestCase {
         let list = Bookmarks(file: name)
         Backups.forgetBookmarks(of: name)
         list.adopt([site("Before", "https://before.example/")])
-        list.replace(with: [site("First", "https://first.example/")], from: "Search Bookmarks")
+        list.replace(with: [site("First", "https://first.example/")], from: "Kern Bookmarks")
         let first = try XCTUnwrap(Backups.bookmarkCopies(of: name).first)
         let kept = try JSONDecoder().decode([Bookmark].self, from: Data(contentsOf: first))
         XCTAssertEqual(kept.map(\.title), ["Before"], "the ones replaced, as they were")
@@ -113,7 +113,7 @@ final class BookmarksExportTests: XCTestCase {
 
         for n in 0..<7 {
             Thread.sleep(forTimeInterval: 0.002)
-            list.replace(with: [site("Next \(n)", "https://next\(n).example/")], from: "Search Bookmarks")
+            list.replace(with: [site("Next \(n)", "https://next\(n).example/")], from: "Kern Bookmarks")
         }
         let copies = Backups.bookmarkCopies(of: name)
         XCTAssertEqual(copies.count, Backups.bookmarkCopies)
@@ -131,7 +131,7 @@ final class BookmarksExportTests: XCTestCase {
         let list = Bookmarks(file: name)
         defer { list.retire() }
         Backups.forgetBookmarks(of: name)
-        list.replace(with: [site("New", "https://new.example/")], from: "Search Bookmarks")
+        list.replace(with: [site("New", "https://new.example/")], from: "Kern Bookmarks")
         XCTAssertTrue(Backups.bookmarkCopies(of: name).isEmpty)
     }
 

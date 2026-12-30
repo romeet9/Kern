@@ -19,19 +19,19 @@ final class RelaunchTests: XCTestCase {
 
     func testOpenCarriesOnlyTheTestRunsVariables() {
         XCTAssertEqual(
-            Relaunch.open(bundle: "/Applications/Search.app", environment: ["HOME": "/Users/x", "PATH": "/bin"]),
-            ["/usr/bin/open", "/Applications/Search.app"]
+            Relaunch.open(bundle: "/Applications/Kern.app", environment: ["HOME": "/Users/x", "PATH": "/bin"]),
+            ["/usr/bin/open", "/Applications/Kern.app"]
         )
         XCTAssertEqual(
-            Relaunch.open(bundle: "/A/Search App.app", environment: ["SEARCH_PROBE": "w 1", "SEARCH_FEED": "file:///f", "OTHER": "x"]),
-            ["/usr/bin/open", "--env", "SEARCH_PROBE=w 1", "--env", "SEARCH_FEED=file:///f", "/A/Search App.app"]
+            Relaunch.open(bundle: "/A/Kern App.app", environment: ["SEARCH_PROBE": "w 1", "SEARCH_FEED": "file:///f", "OTHER": "x"]),
+            ["/usr/bin/open", "--env", "SEARCH_PROBE=w 1", "--env", "SEARCH_FEED=file:///f", "/A/Kern App.app"]
         )
     }
 
     func testArgumentsPassEverythingAsArgumentsNotScript() {
         let open = ["/usr/bin/open", "/Apps/Se$(arch)arch \"x\".app"]
-        let arguments = Relaunch.arguments(pid: 4242, bundleIdentifier: "com.officecommun.search", open: open)
-        XCTAssertEqual(arguments, ["-c", Relaunch.script, "sh", "4242", "com.officecommun.search"] + open)
+        let arguments = Relaunch.arguments(pid: 4242, bundleIdentifier: "io.github.romeet9.kern", open: open)
+        XCTAssertEqual(arguments, ["-c", Relaunch.script, "sh", "4242", "io.github.romeet9.kern"] + open)
         // Nothing from the bundle's path ever lands in the script itself.
         XCTAssertFalse(Relaunch.script.contains("Apps"))
         XCTAssertEqual(Relaunch.arguments(pid: 1, bundleIdentifier: nil, open: ["/usr/bin/true"])[4], "")
@@ -62,7 +62,7 @@ final class RelaunchTests: XCTestCase {
     /// An app LaunchServices never lists again is opened five times at
     /// most, then the shell gives up.
     func testGivesUpAfterFiveTries() throws {
-        let (status, calls) = try run(pid: try gonePid(), id: "com.officecommun.search.never-\(UUID().uuidString)", failures: 0)
+        let (status, calls) = try run(pid: try gonePid(), id: "io.github.romeet9.kern.never-\(UUID().uuidString)", failures: 0)
         XCTAssertEqual(status, 1)
         XCTAssertEqual(calls.count, 5)
     }

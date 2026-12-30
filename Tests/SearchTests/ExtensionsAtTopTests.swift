@@ -3,7 +3,7 @@ import SwiftUI
 import XCTest
 @testable import Search
 
-/// "Extensions button at the top" (`extensionsAtTop`): off unless turned on;
+/// "Move extensions to the top" (`extensionsAtTop`): off unless turned on;
 /// with the address bar in the column it takes the puzzle from the foot up to
 /// the lights' row, beside back, forward and reload, leaving the foot to the
 /// spaces. The row makes room for it, and Settings offers it only where it
@@ -137,7 +137,7 @@ final class ExtensionsAtTopTests: XCTestCase {
     func testSettings() throws {
         guard #available(macOS 15.4, *) else { throw XCTSkip("extensions need macOS 15.4") }
         let item = try XCTUnwrap(SettingsIndex.item("extensions.atTop"))
-        XCTAssertEqual(item.title, "Extensions button at the top")
+        XCTAssertEqual(item.title, "Move extensions to the top")
         XCTAssertTrue(SettingsIndex.applies(item, laidOut()))
         XCTAssertTrue(SettingsIndex.applies(item, laidOut(on: false)), "there to turn on")
         for (name, change) in blockers {
@@ -150,15 +150,15 @@ final class ExtensionsAtTopTests: XCTestCase {
         let above = laidOut()
         above.addressPlace = .page
         XCTAssertEqual(SettingsIndex.needs(item, above),
-                       "Only with Always show the address bar on and Address bar position set to Sidebar")
+                       "Only with Always show the address bar on and its position in the sidebar")
         let hidden = laidOut()
         hidden.addressLine = false
         XCTAssertEqual(SettingsIndex.needs(item, hidden),
-                       "Only with Always show the address bar on and Address bar position set to Sidebar")
+                       "Only with Always show the address bar on and its position in the sidebar")
         let up = laidOut()
         up.doorsUp = true
         XCTAssertEqual(SettingsIndex.needs(item, up),
-                       "Only with titles in the column, Buttons at the top off and the extensions button shown")
+                       "Only with bookmarks and downloads at the bottom, and the extensions button shown")
         XCTAssertTrue(SettingsIndex.find("puzzle").contains { $0.id == "extensions.atTop" })
         XCTAssertTrue(SettingsIndex.find("extensions top").contains { $0.id == "extensions.atTop" })
     }
@@ -192,10 +192,10 @@ final class ExtensionsAtTopTests: XCTestCase {
         self.browser = browser
         let prefs = browser.prefs
         let before = (prefs.sidebar, prefs.addressLine, prefs.addressPlace, prefs.doorsUp, prefs.hidesExtensionsDoor,
-                      prefs.extensionsAtTop, prefs.sideIcons, prefs.sideWidth)
+                      prefs.extensionsAtTop, prefs.sideIcons, prefs.sideWidth, prefs.barMenu)
         defer {
             (prefs.sidebar, prefs.addressLine, prefs.addressPlace, prefs.doorsUp, prefs.hidesExtensionsDoor,
-             prefs.extensionsAtTop, prefs.sideIcons, prefs.sideWidth) = before
+             prefs.extensionsAtTop, prefs.sideIcons, prefs.sideWidth, prefs.barMenu) = before
             window?.close()
             browser.closeAll()
         }
@@ -226,7 +226,14 @@ final class ExtensionsAtTopTests: XCTestCase {
         let top = try anchorY()
         XCTAssertGreaterThan(top, height - Metrics.strip, "on: the anchor is the top copy's, in the lights' row (y \(top))")
 
+        prefs.barMenu = true
         prefs.extensionsAtTop = false
+        try await Task.sleep(for: .milliseconds(500))
+        let dots = try anchorY()
+        XCTAssertLessThan(dots, height - MacLook.columnTop, "off: the anchor is the three dots', under the lights' row (y \(dots))")
+        XCTAssertGreaterThan(dots, height - 110, "beside the address (y \(dots))")
+
+        prefs.barMenu = false
         try await Task.sleep(for: .milliseconds(500))
         let foot = try anchorY()
         XCTAssertLessThan(foot, Metrics.strip, "off: the anchor is the foot copy's (y \(foot))")

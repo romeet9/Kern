@@ -111,14 +111,14 @@ struct HistoryPanel: View {
                                         )
                                     }
                                     // A day's card, drawn a line at a time.
-                                    .background(Palette.ground)
+                                    .background(Palette.box)
                                     .clipShape(Slice(first: first, last: last))
                                     // The card's outline, reaching a point past the lines it
                                     // shares with its neighbours and cut to its own: only
                                     // its sides, and its rounded top or bottom, remain.
                                     .overlay(
                                         Slice(first: first, last: last)
-                                            .strokeBorder(Palette.hairline, lineWidth: 1)
+                                            .strokeBorder(Palette.boxEdge, lineWidth: 1)
                                             .padding(.top, first ? 0 : -1)
                                             .padding(.bottom, last ? 0 : -1)
                                             .clipped()
@@ -423,7 +423,7 @@ struct HistoryPanel: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
-            .background(picked || hovering ? Palette.hover : .clear)
+            .background(picked || hovering ? Palette.box : .clear)
             .onHover { hovering = $0 }
             .animation(Motion.quick, value: hovering)
             .animation(Motion.quick, value: picked)

@@ -36,7 +36,7 @@ final class ExtensionSandboxTests: XCTestCase {
         let (html, body) = try XCTUnwrap(served("chrome-extension-sandbox://abc/sb.html?role=x", for: page))
         XCTAssertEqual(html.value(forHTTPHeaderField: "Content-Security-Policy"), ExtensionSandbox.policy)
         XCTAssertEqual(html.value(forHTTPHeaderField: "Content-Type"), "text/html", "its own <meta charset> decides")
-        XCTAssertEqual(String(decoding: body, as: UTF8.self), "<title>sb</title>", "without Search's shim")
+        XCTAssertEqual(String(decoding: body, as: UTF8.self), "<title>sb</title>", "without Kern's shim")
         let (script, _) = try XCTUnwrap(served("chrome-extension-sandbox://abc/lib/run.js", for: page))
         XCTAssertEqual(script.value(forHTTPHeaderField: "Content-Type"), "text/javascript; charset=utf-8")
         XCTAssertEqual(script.value(forHTTPHeaderField: "Content-Security-Policy"), ExtensionSandbox.policy)

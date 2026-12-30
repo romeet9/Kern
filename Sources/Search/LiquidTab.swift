@@ -18,8 +18,9 @@ import SwiftUI
 //
 // The tabs of the column with titles, of the row across the top and the
 // pinned squares (unless Glass on pinned squares is off), which have a pane
-// of their own over the grid. A pinned square in colour keeps its own
-// ground, as do the column as icons only and two pages split.
+// of their own over the grid. The squares at rest are glass as well
+// (PinGlass), and one in colour wears its colours as a ring on it. The
+// column as icons only and two pages split keep their own ground.
 //
 // Both panes are moved by one spring of their own (LensMotion) rather than
 // by an animation: what they have is a speed, and the speed shows. The
@@ -50,10 +51,12 @@ enum LiquidTab {
         return false
     }
 
-    /// A live pinned square stands on glass instead of its grey when the
-    /// glass is on and Glass on pinned squares with it; in colour (Arc's
-    /// look) it keeps its own ground and border.
-    static func glassOnPin(liquid: Bool, pins: Bool, colours: Bool) -> Bool { liquid && pins && !colours }
+    /// The pinned squares are glass instead of grey when the glass is on
+    /// and Glass on pinned squares with it, in colour or not.
+    static func glassOnPin(liquid: Bool, pins: Bool) -> Bool { liquid && pins }
+
+    /// The glass's corners on a row; a pinned square has its own.
+    static let radius: CGFloat = 9
 
     /// How far past the room the glass may reach where it spills (liveLens):
     /// more than its rim, less than the column's margin beside the rows (10)
@@ -84,6 +87,7 @@ enum LiquidTab {
 struct LiveLensMark {
     let tab: AnyHashable
     let anchor: Anchor<CGRect>
+    var radius = LiquidTab.radius
 }
 
 /// Every live ground in a row of tabs, the one on screen among them. A
@@ -110,10 +114,10 @@ extension View {
                     let active: AnyHashable? = browser.activeID
                     if let mark = marks.first(where: { $0.tab == active }) ?? marks.first {
                         let rect = LiquidTab.target(geo[mark.anchor], runWidth: runWidth)
-                        let aim = LensAim(rect: rect, tab: mark.tab, space: browser.spaceID)
+                        let aim = LensAim(rect: rect, tab: mark.tab, space: browser.spaceID, radius: mark.radius)
                         LiquidPane(motion: motion, over: false)
-                            .onAppear { motion.aim(aim.rect, tab: aim.tab, space: aim.space) }
-                            .onChange(of: aim) { _, now in motion.aim(now.rect, tab: now.tab, space: now.space) }
+                            .onAppear { motion.aim(aim.rect, tab: aim.tab, space: aim.space, radius: aim.radius) }
+                            .onChange(of: aim) { _, now in motion.aim(now.rect, tab: now.tab, space: now.space, radius: now.radius) }
                     }
                 }
                 .lensClip(spills)
@@ -142,6 +146,7 @@ private struct LensAim: Equatable {
     let rect: CGRect
     let tab: AnyHashable
     let space: AnyHashable
+    let radius: CGFloat
 }
 
 /// The glass's spring: its middle and its size, each pulled toward where the
@@ -173,6 +178,8 @@ final class LensMotion: NSObject {
     private var settled: Bool { at == to && speed == .zero }
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0
+    /// Its corners, as round as what it lies under.
+    fileprivate private(set) var radius = LiquidTab.radius
 
     /// How hard it is pulled, and how much of its speed it loses: three
     /// quarters of what would stop it without overshooting, so it overshoots
@@ -181,7 +188,11 @@ final class LensMotion: NSObject {
     private static let pull = 320.0
     private static let damping = 27.0
 
-    func aim(_ rect: CGRect, tab: AnyHashable, space: AnyHashable) {
+    func aim(_ rect: CGRect, tab: AnyHashable, space: AnyHashable, radius: CGFloat = LiquidTab.radius) {
+        if radius != self.radius {
+            self.radius = radius
+            if settled { show() }
+        }
         let target = SIMD4(Double(rect.midX), Double(rect.midY), Double(rect.width), Double(rect.height))
         let changedTab = self.tab != nil && self.tab != tab
         let sameSpace = self.space == space
@@ -284,7 +295,7 @@ private final class LensRoom: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     private var pane: NSView?
     private var rim: CAShapeLayer?
-    private let radius: CGFloat = 9
+    private var radius = LiquidTab.radius
 
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
@@ -356,6 +367,11 @@ private final class LensRoom: NSView {
         if pane.superview == nil {
             pane.frame = frame
             addSubview(pane)
+        }
+        if let round = motion?.radius, round != radius {
+            radius = round
+            (pane as? NSGlassEffectView)?.cornerRadius = round
+            outline(pane.bounds)
         }
         guard let layer = pane.layer else { return }
         // A new frame asks AppKit to lay the glass out again. Between

@@ -26,10 +26,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = str(ROOT / "build" / "Search.app")
+APP = str(ROOT / "build" / "Kern.app")
 W = "ext-copies"
-SUPPORT = os.path.expanduser(f"~/Library/Application Support/Search ({W})")
-SUITE = f"com.officecommun.search.test.{W}"
+SUPPORT = os.path.expanduser(f"~/Library/Application Support/Kern ({W})")
+SUITE = f"io.github.romeet9.kern.test.{W}"
 
 MANIFEST = {
     "manifest_version": 3, "name": "Copies probe", "version": "1.0", "description": "Counts its content scripts.",
@@ -123,7 +123,7 @@ def main():
         if cond: passed += 1; print("  ok  ", name)
         else: failed += 1; print("  FAIL", name, extra)
 
-    if pids(): sys.exit("another build/Search.app runs: quit it first")
+    if pids(): sys.exit("another build/Kern.app runs: quit it first")
     wipe()
     for key in ["bench", "welcomed"]:
         subprocess.run(["defaults", "write", SUITE, key, "-bool", "true"])

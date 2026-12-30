@@ -142,7 +142,7 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertEqual(store.object(forKey: Preferences.updateNoteKey) as? Bool ?? true, true)
         XCTAssertEqual(WhatsNewCard.stopLabel, "Don't show this after updates")
         let row = try XCTUnwrap(SettingsIndex.item("news.note"))
-        XCTAssertEqual(row.title, "Show a note after updates")
+        XCTAssertEqual(row.title, "Tell me what’s new after an update")
         XCTAssertFalse(row.advanced, "visible, not under Advanced")
         XCTAssertEqual(row.keys, [Preferences.updateNoteKey])
         for words in ["update", "what's new", "popup", "note after updates"] {
@@ -210,7 +210,7 @@ final class WhatsNewTests: XCTestCase {
     }
 
     func testWhatsNewSectionTopsTheRail() {
-        XCTAssertEqual(SettingsPanel.Page.blocks.first?.first, .whatsNew)
+        XCTAssertEqual(SettingsPanel.Page.whatsNew.railPage, .about)
         XCTAssertEqual(SettingsPanel.Page.named("whatsnew"), .whatsNew)
         XCTAssertEqual(SettingsPanel.Page.named(SettingsPanel.Page.whatsNew.rawValue), .whatsNew)
     }

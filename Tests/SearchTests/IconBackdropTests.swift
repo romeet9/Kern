@@ -45,7 +45,7 @@ final class IconBackdropTests: XCTestCase {
         }
         let template = icon(.black)
         template.isTemplate = true
-        XCTAssertNil(IconBackdrop.kind(for: template, dark: true), "Search's own symbols take the row's ink")
+        XCTAssertNil(IconBackdrop.kind(for: template, dark: true), "Kern's own symbols take the row's ink")
         // X's icon: a white cross on its own black tile reads on the dark
         // square, and the yellow badge with a black glyph on the light one.
         let x = NSImage(size: NSSize(width: 32, height: 32), flipped: false) { rect in

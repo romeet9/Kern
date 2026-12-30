@@ -510,6 +510,7 @@ struct IconTile: View {
         }
         .overlay(alignment: .bottomTrailing) {
             if speaker && !pilled { CornerSpeaker(tab: tab) }
+            else if let claude = tab.claude, claude != .opened { ClaudeTabMark(state: claude, size: 11).padding(2) }
         }
         .background { if !half && !pilled { ground.animation(Motion.quick, value: live) } }
         .overlay {
@@ -633,6 +634,8 @@ struct CornerSpeaker: View {
     /// 13 on a pinned square's 16-point mark; 11 on a row's 15-point one,
     /// where the disc is a corner tag rather than a second mark.
     var size: CGFloat = 13
+    /// At a two-line tab's end rather than on its icon: no disc at rest.
+    var plain = false
     @State private var hovering = false
 
     /// The tabs whose speaker is under the pointer: a left press on one
@@ -652,13 +655,13 @@ struct CornerSpeaker: View {
     var body: some View {
         Button(action: tab.toggleMute) {
             Image(systemName: tab.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                .font(.system(size: size / 2))
+                .font(.system(size: plain ? 11 : size / 2, weight: plain ? .medium : .regular))
                 .frame(width: size, height: size)
                 .contentShape(Circle())
         }
-        .buttonStyle(CornerSpeakerStyle(hovering: hovering))
+        .buttonStyle(CornerSpeakerStyle(hovering: hovering, plain: plain))
         .help(tab.muted ? "Unmute Tab" : "Mute Tab")
-        .offset(x: size * 3 / 13, y: size * 3 / 13)
+        .offset(x: plain ? 0 : size * 3 / 13, y: plain ? 0 : size * 3 / 13)
         .onHover { over in
             hovering = over
             if over { Self.hovered.insert(tab.id) } else { Self.hovered.remove(tab.id) }
@@ -677,18 +680,19 @@ struct CornerSpeaker: View {
 /// button as a tab does (Give), coming back on the settle spring.
 private struct CornerSpeakerStyle: ButtonStyle {
     let hovering: Bool
+    var plain = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(configuration.isPressed ? Palette.ink
                              : hovering ? Palette.ink.opacity(0.75) : Palette.muted)
-            .background(Palette.ground, in: Circle())
+            .background(plain ? Color.clear : Palette.ground, in: Circle())
             .overlay {
                 Circle().fill(Palette.ink.opacity(configuration.isPressed ? 0.16 : hovering ? 0.08 : 0))
             }
             .overlay {
                 Circle().strokeBorder(configuration.isPressed || hovering
-                                      ? Palette.ink.opacity(0.18) : Palette.hairline, lineWidth: 0.5)
+                                      ? Palette.ink.opacity(0.18) : plain ? Color.clear : Palette.hairline, lineWidth: 0.5)
             }
             .scaleEffect(configuration.isPressed ? 0.9 : hovering ? 1.12 : 1)
             .animation(configuration.isPressed ? Motion.quick : Motion.settle, value: configuration.isPressed)

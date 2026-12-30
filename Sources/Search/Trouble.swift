@@ -62,13 +62,13 @@ struct Trouble: View {
             Logomark()
                 .fill(Palette.ink, style: FillStyle(eoFill: true))
                 .aspectRatio(Logomark.canvas.width / Logomark.canvas.height, contentMode: .fit)
-                .frame(height: compact ? 12 : 15)
-            Text("Search")
+                .frame(height: compact ? 15 : 18)
+            Text("Kern")
                 .font(.system(size: compact ? 12 : 12.5, weight: .medium))
                 .foregroundStyle(Palette.ink)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Search")
+        .accessibilityLabel("Kern")
     }
 
     /// Two tones: the failure in grey, what became of it in ink, as
@@ -250,17 +250,17 @@ private struct Wording {
                             " didn't answer in time. It may be busy or temporarily unreachable.",
                             "The site didn't answer in time. It may be busy or temporarily unreachable.")
         case .insecure:
-            return withSite("Search couldn't make a secure connection to ",
+            return withSite("Kern couldn't make a secure connection to ",
                             ". The site's certificate may be invalid, expired, or not trusted.",
-                            "Search couldn't make a secure connection. The site's certificate may be invalid, expired, or not trusted.")
+                            "Kern couldn't make a secure connection. The site's certificate may be invalid, expired, or not trusted.")
         case .notFound:
-            return withSite("Search couldn't find a site at ",
+            return withSite("Kern couldn't find a site at ",
                             ". Check the address for typos, or make sure you're connected to the internet.",
-                            "Search couldn't find this site. Check the address for typos, or make sure you're connected to the internet.")
+                            "Kern couldn't find this site. Check the address for typos, or make sure you're connected to the internet.")
         case .retrying:
-            return withSite("Search couldn't find a site at ",
+            return withSite("Kern couldn't find a site at ",
                             ". It's trying again on its own, and this page will load as soon as the site answers.",
-                            "Search couldn't find this site. It's trying again on its own, and this page will load as soon as the site answers.")
+                            "Kern couldn't find this site. It's trying again on its own, and this page will load as soon as the site answers.")
         case .crashed:
             return base("The page stopped more than once while loading. Try again; if it keeps happening, the site may be having trouble.")
         case .memory:

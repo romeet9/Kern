@@ -26,7 +26,7 @@ struct ProxySettingsValue: Codable, Equatable {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .system: return "Off, or the Mac's own"
+            case .system: return "Same as this Mac"
             case .http: return "HTTP"
             case .socks5: return "SOCKS5"
             }
@@ -98,7 +98,7 @@ struct ProxySettingsValue: Codable, Equatable {
 /// value, a log line or an error. A test run keeps it in memory and leaves
 /// the real keychain alone.
 enum ProxySecret {
-    private static let service = "com.officecommun.search.proxy"
+    private static let service = "io.github.romeet9.kern.proxy"
     private static let account = "global"
     /// A test run's, gone when it quits, as AIKeys keeps its own.
     nonisolated(unsafe) private static var rehearsal: String?
@@ -131,12 +131,12 @@ enum ProxySecret {
         item[kSecValueData as String] = Data(password.utf8)
         item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         item[kSecAttrSynchronizable as String] = false
-        item[kSecAttrLabel as String] = "Search — proxy password"
+        item[kSecAttrLabel as String] = "Kern — proxy password"
         let status = SecItemAdd(item as CFDictionary, nil)
         guard status == errSecSuccess else {
             throw NSError(domain: NSOSStatusErrorDomain, code: Int(status), userInfo: [
                 NSLocalizedDescriptionKey: status == errSecMissingEntitlement
-                    ? "This copy of Search can't keep a password in the keychain."
+                    ? "This copy of Kern can't keep a password in the keychain."
                     : "The proxy password couldn't be kept in the keychain (\(status)).",
             ])
         }
@@ -240,7 +240,7 @@ enum ProxyNetwork {
 
     /// For what a page or an extension fetches: the way that profile's pages
     /// go, an extension's proxy included, and a private tab's only when the
-    /// extension is let in. What Search fetches for itself takes `stamp(_:)`,
+    /// extension is let in. What Kern fetches for itself takes `stamp(_:)`,
     /// the proxy in Settings alone.
     @MainActor static func stamp(_ configuration: URLSessionConfiguration, for profile: UUID, private inPrivate: Bool = false) {
         stamp(configuration)
@@ -550,9 +550,9 @@ struct ProxySettings: View {
 
     private var note: String {
         """
-        What Search fetches goes through it: pages, favicons, search \
+        What Kern fetches goes through it: pages, favicons, search \
         suggestions, copied pictures, extensions and the Web Store, the AI \
-        add-on and Search's own updates. A video call is the exception: \
+        add-on and Kern's own updates. A video call is the exception: \
         WebRTC sends its own traffic over UDP, which a proxy tunnel doesn't \
         carry, so a call can still show a site your address. This Mac and \
         .local names stay direct, so a local server still opens; a router \
@@ -563,10 +563,10 @@ struct ProxySettings: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Line("Send everything through a proxy", draft.mode != .system ? note
-                 : proxy.names[BrowserProxy.owner(of: Browsers.front?.profileID ?? Profile.personalID)].map { "Off: \($0) sets the proxy for pages and extensions, as an extension can; Search's own requests, such as its updates and the Web Store, follow the Mac's settings. A video call goes around it: WebRTC sends its own traffic over UDP, so a call can still show a site your address. Turning one on here takes over from it." }
-                 ?? "Off: Search follows the Mac's own network settings.") {
+        VStack(alignment: .leading, spacing: 0) {
+            Line("Proxy", draft.mode != .system ? note
+                 : proxy.names[BrowserProxy.owner(of: Browsers.front?.profileID ?? Profile.personalID)].map { "Off: \($0) sets the proxy for pages and extensions, as an extension can; Kern's own requests, such as its updates and the Web Store, follow the Mac's settings. A video call goes around it: WebRTC sends its own traffic over UDP, so a call can still show a site your address. Turning one on here takes over from it." }
+                 ?? "The same as this Mac") {
                 Picker("Proxy", selection: $draft.mode) {
                     ForEach(ProxySettingsValue.Mode.allCases) { Text($0.title).tag($0) }
                 }
@@ -574,8 +574,21 @@ struct ProxySettings: View {
                 .pickerStyle(.menu)
                 .frame(width: 180)
             }
-            if draft.mode != .system {
+            if draft.mode != .system || draft != proxy.value || message != nil {
                 Rule()
+                details
+            }
+        }
+        .textFieldStyle(.roundedBorder)
+        .onChange(of: proxy.value) { _, saved in
+            draft = saved
+            password = proxy.savedPassword
+        }
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if draft.mode != .system {
                 TextField("Host, such as 127.0.0.1", text: $draft.host)
                 TextField("Port, such as 7890", text: $draft.port)
                 TextField("User name, if the proxy asks for one", text: $draft.username)
@@ -601,11 +614,7 @@ struct ProxySettings: View {
                 if let message { small(message) }
             }
         }
-        .textFieldStyle(.roundedBorder)
-        .onChange(of: proxy.value) { _, saved in
-            draft = saved
-            password = proxy.savedPassword
-        }
+        .padding(14)
     }
 
     private func small(_ text: String) -> some View {

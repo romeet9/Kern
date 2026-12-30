@@ -452,7 +452,7 @@ final class ImportFileTests: XCTestCase {
         XCTAssertEqual(source.arcCounts(profile: nil)?.spaces, 2)
         XCTAssertEqual(source.arcCounts(profile: nil)?.pinned, 5)
         XCTAssertEqual(imported.spaces.map(\.name), [workName, personalName])
-        XCTAssertEqual(imported.spaces[0].pinned.count, 1, "Arc folders remain folders until Search places their tabs in a group")
+        XCTAssertEqual(imported.spaces[0].pinned.count, 1, "Arc folders remain folders until Kern places their tabs in a group")
         if case .folder(let folder) = imported.spaces[0].pinned[0] {
             XCTAssertEqual(folder.title, "Research")
             XCTAssertEqual(Arc.count([imported.spaces[0].pinned[0]]), 2)

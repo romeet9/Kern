@@ -25,7 +25,8 @@ import SwiftUI
 
 enum IPhoneAsk {
     /// The one switch for every place.
-    static let on = true
+    /// Off in Kern, with the list behind it (OptIn.on).
+    static var on: Bool { OptIn.on }
 
     /// "Not now", pressed in any place: never offered again anywhere.
     nonisolated static let dismissedKey = "iphoneask.dismissed"
@@ -33,12 +34,12 @@ enum IPhoneAsk {
     nonisolated static let newTabSinceKey = "iphoneask.newtab.since"
     static let newTabDays = 3
 
-    static let pitch = "Want Search on your iPhone? Leave your email and we'll send you the beta."
-    static let short = "Want Search on your iPhone?"
+    static let pitch = "Want Kern on your iPhone? Leave your email and we'll send you the beta."
+    static let short = "Want Kern on your iPhone?"
     static let action = "Get the beta"
     static let notNow = "Not now"
-    static let menuTitle = "Search for iPhone…"
-    static let cardTitle = "Search for iPhone"
+    static let menuTitle = "Kern for iPhone…"
+    static let cardTitle = "Kern for iPhone"
 
     /// Where the line is, and the word the site keeps with the address.
     enum Spot: String, CaseIterable {

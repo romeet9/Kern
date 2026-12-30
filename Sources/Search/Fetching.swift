@@ -875,6 +875,9 @@ struct FetchDoor: View {
     /// both copies hear the list being asked for: the hidden one standing the
     /// card beside a button nobody sees put it at the column's top (#1350).
     let live: Bool
+    /// Whether it stands there with nothing coming in, as Settings asks:
+    /// not with a menu for it (BarMenu).
+    let rests: Bool
     @Environment(\.greys) private var greys
 
     @State private var hovering = false
@@ -888,7 +891,8 @@ struct FetchDoor: View {
         weak var view: NSView?
     }
 
-    init(browser: Browser, gauge: FetchGauge, arrowEdge: Edge = .bottom, live: Bool = true) {
+    init(browser: Browser, gauge: FetchGauge, arrowEdge: Edge = .bottom, live: Bool = true, rests: Bool = true) {
+        self.rests = rests
         self.browser = browser
         self.gauge = gauge
         self.prefs = browser.prefs
@@ -899,8 +903,8 @@ struct FetchDoor: View {
     /// Whether it is in the row, for those that make room for it. Its list
     /// hanging keeps it there: ⇧⌘J asks for the list with nothing coming in
     /// and the button otherwise away, and the list needs it to hang from.
-    static func shows(_ gauge: FetchGauge, _ prefs: Preferences, hanging: Bool = false) -> Bool {
-        gauge.showing || gauge.listed || prefs.alwaysShowsDownloads || hanging
+    static func shows(_ gauge: FetchGauge, _ prefs: Preferences, hanging: Bool = false, rests: Bool = true) -> Bool {
+        gauge.showing || hanging || rests && (gauge.listed || prefs.alwaysShowsDownloads)
     }
 
     private var wantsCheck: Bool { prefs.animatesDownloads && !Motion.reduced }
@@ -915,7 +919,7 @@ struct FetchDoor: View {
     var body: some View {
         // Always there with Settings › Downloads › Always show the downloads
         // button: an arrow at rest, the circle while a file comes in.
-        if Self.shows(gauge, prefs, hanging: browser.downloadsHanging) {
+        if Self.shows(gauge, prefs, hanging: browser.downloadsHanging, rests: rests) {
             Button { browser.showDownloads(toggles: true) } label: {
                 FetchGlyph(gauge: gauge, rest: hovering ? Palette.ink.opacity(0.7) : Palette.muted,
                            check: checking)

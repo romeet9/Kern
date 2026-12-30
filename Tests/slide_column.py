@@ -36,7 +36,7 @@ def steady(a):
 
 
 try:
-    sv.setup(sidebar=True); sv.launch()
+    sv.setup(sidebar=True, **{"sidebar.liveReflow": False}); sv.launch()
     sv.page("slide")
     t.ok("off by default", setting() is False, setting())
     found = sv.cmd({"do": "settings", "find": "slide column"}).get("found") or []

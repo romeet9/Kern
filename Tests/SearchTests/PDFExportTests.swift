@@ -30,7 +30,7 @@ final class PDFExportTests: XCTestCase {
         let captured = try XCTUnwrap(browser.active)
         browser.activeID = other.id
 
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Search-PDF-\(UUID().uuidString).pdf")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Kern-PDF-\(UUID().uuidString).pdf")
         defer { try? FileManager.default.removeItem(at: file) }
         let worked = await withCheckedContinuation { continuation in
             browser.exportPDF(captured, to: file) { continuation.resume(returning: $0) }
@@ -57,7 +57,7 @@ final class PDFExportTests: XCTestCase {
         let tab = try await page("End of statement", html: html, in: browser)
         _ = try await tab.web.evaluateJavaScript("document.getElementById('box').scrollTop = 120")
 
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Search-PDF-\(UUID().uuidString).pdf")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Kern-PDF-\(UUID().uuidString).pdf")
         defer { try? FileManager.default.removeItem(at: file) }
         let worked = await withCheckedContinuation { continuation in
             browser.exportPDF(tab, to: file) { continuation.resume(returning: $0) }
@@ -81,7 +81,7 @@ final class PDFExportTests: XCTestCase {
         XCTAssertEqual(values[2] as? String, "flex:1;overflow-y:auto")
         XCTAssertEqual(values[3] as? String, "position:absolute;top:0;bottom:0;left:0;right:0;display:flex;flex-direction:column")
         XCTAssertEqual(values[4] as? Bool, true)
-        XCTAssertEqual(values[5] as? String, "undefined", "the page saw what Search kept")
+        XCTAssertEqual(values[5] as? String, "undefined", "the page saw what Kern kept")
     }
 
     /// A page that scrolls itself is exported as before, its styles never
@@ -91,7 +91,7 @@ final class PDFExportTests: XCTestCase {
         let lines = (1...200).map { "<p>Article line \($0)</p>" }.joined()
         let html = "<html><body><div id=\"side\" style=\"height:200px;overflow:auto\">\((1...50).map { "<p>side \($0)</p>" }.joined())</div>\(lines)<p>The end</p></body></html>"
         let tab = try await page("The end", html: html, in: browser)
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Search-PDF-\(UUID().uuidString).pdf")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Kern-PDF-\(UUID().uuidString).pdf")
         defer { try? FileManager.default.removeItem(at: file) }
         let worked = await withCheckedContinuation { continuation in
             browser.exportPDF(tab, to: file) { continuation.resume(returning: $0) }
@@ -106,7 +106,7 @@ final class PDFExportTests: XCTestCase {
     /// came, not as the part of WebKit's viewer that was on screen.
     func testExportOfAnOpenPDFKeepsEveryPage() async throws {
         let browser = Browser(record: WindowRecord())
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Search-PDF-\(UUID().uuidString)")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Kern-PDF-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let source = folder.appendingPathComponent("bill.pdf")

@@ -138,7 +138,7 @@ extension Browser {
     /// The file's name: the profile's in it once there are several, so each
     /// profile's history can sit beside the others'.
     static func historyFileName(_ profile: Profile, several: Bool) -> String {
-        several ? "Search History (\(safeName(profile.name))).json" : "Search History.json"
+        several ? "Kern History (\(safeName(profile.name))).json" : "Kern History.json"
     }
 
     /// A profile's name as a file's: a "/" or ":" in it would read as a

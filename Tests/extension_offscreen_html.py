@@ -10,7 +10,7 @@ clipboard as it was, since WebKit's own copy goes there:
 
 What Search writes goes to a pasteboard of its own (SEARCH_CLIPBOARD), which
 is the one read here; the Mac's clipboard is never read. A copy of
-build/Search.app under a bundle id of its own, in a world of its own with
+build/Kern.app under a bundle id of its own, in a world of its own with
 split_view.py's harness; the copy, its WebKit folders and the world are
 removed afterwards.
 
@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import split_view as sv  # noqa: E402
 
 sv.use("extension-offscreen-html")
-BUNDLE = "com.officecommun.search.offscreenhtml"
+BUNDLE = "io.github.romeet9.kern.offscreenhtml"
 BOARD = f"search-probe-{uuid.uuid4().hex}"
 MARKUP = "<x-paper-html data-v=\"1\"><section onclick=\"go()\" style='color:red'>caf\u00e9</section><!-- kept --></x-paper-html>"
 work = Path(tempfile.mkdtemp(prefix="search-offscreen-html-"))
@@ -81,7 +81,7 @@ def copied():
 
 
 def probe_copy():
-    app = work / "Search.app"
+    app = work / "Kern.app"
     shutil.copytree(sv.APP, app, symlinks=True)
     subprocess.run(["/usr/libexec/PlistBuddy", "-c", f"Set :CFBundleIdentifier {BUNDLE}", str(app / "Contents/Info.plist")], check=True)
     (app / "Contents/embedded.provisionprofile").unlink(missing_ok=True)

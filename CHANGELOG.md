@@ -1,13 +1,27 @@
 # Changelog
 
+## Kern
+
+Forked from Search 1.0.31, with the changes under Unreleased below.
+
+- The app is called Kern and has its own icon, settings and data folder.
+- Claude in the side panel, through the Claude Code on your Mac: it reads the page, acts on it with your say-so, and keeps earlier chats.
+- New colours for spaces, a dot field to pick them, and glass behind the Claude panel, with its own switch.
+- Settings laid out again in plain words.
+- A small player at the foot of the sidebar.
+- Search's automatic updates, news by email and iPhone beta sign-up are off: they are Office Commun's.
+
+# Search, up to the fork
+
+Office Commun's own changelog, as they wrote it.
+
 What changes in Search from one version to the next, newest first.
 
 **Unreleased** gathers what is done since the last version, as it lands:
 every fix and every addition gets its line the day it is merged. When a
 version ships, the section takes its number and date, its gist becomes the
 paragraph in `NOTES.md` (what Settings and the updater show), and the list
-is what gets posted as the update. What is planned but not done yet lives
-in [ROADMAP.md](ROADMAP.md).
+is what gets posted as the update.
 
 ## Unreleased
 

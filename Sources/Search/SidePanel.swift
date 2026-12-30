@@ -34,6 +34,8 @@ enum SidePanelContent: Equatable {
     /// Downloads, for whoever chose it in Settings › Downloads › Open
     /// Downloads: the same list as its tab, beside every page.
     case downloads
+    /// Claude, through Claude Code (ClaudePanel.swift).
+    case claude
 }
 
 /// The sites offered in View › Side Panel, as they are typed: a short list,
@@ -969,7 +971,7 @@ private final class PanelDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
 
     /// Its web process gone: the page is made again where it was.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        if loaded { webView.reload() } else { fellThrough(NSError(domain: "Search", code: 1)) }
+        if loaded { webView.reload() } else { fellThrough(NSError(domain: "Kern", code: 1)) }
     }
 
     /// The same rule as tabs.create and a popup's links: never a file on
@@ -1140,6 +1142,8 @@ struct SidePanelView: View {
             DownloadsPanel(browser: browser, loot: browser.loot, compact: true,
                            close: { browser.closeSidePanel() })
                 .environment(\.asTab, true)
+        case .claude:
+            ClaudePanel(browser: browser, talk: ClaudeTalk.of(browser))
         case nil:
             Color.clear
         }
@@ -1250,10 +1254,40 @@ struct SidePanelBeside: View {
         HStack(spacing: 0) {
             if !onLeft { edge }
             SidePanelView(browser: browser, head: head)
-                .background(Palette.ground)
-                .modifier(CardEdge(on: card))
+                .background { ground }
+                // The arrow, and a press between things, are the panel's own
+                // with nothing drawn there either, as in the column.
+                .background { if claude { CursorGround().frame(maxWidth: .infinity, maxHeight: .infinity) } }
+                // Claude brings the column's own pane, or none on the glass.
+                .modifier(CardEdge(on: card && !claude))
                 .frame(width: width)
             if onLeft { edge }
+        }
+    }
+
+    private var claude: Bool { browser.sidePanel == .claude }
+
+    /// What the panel stands on. Claude's is the column's, whatever that is:
+    /// the window's glass with nothing over it, or the same solid pane in the
+    /// space's colour. An extension's, a site's or the downloads' is white or
+    /// dark as their pages are.
+    @ViewBuilder private var ground: some View {
+        if !claude {
+            Palette.ground
+        } else if !browser.claudeOnGlass {
+            let corner = card ? Metrics.paneRadius : 0
+            ZStack {
+                if card { ColumnPane(corner: corner) } else { Palette.ground }
+                SpaceWash(look: browser.chromeWash, mix: browser.washMix)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+            .background {
+                if card {
+                    // The column's own faint shadow at rest (FoldShadow).
+                    RoundedRectangle(cornerRadius: corner, style: .continuous).fill(Palette.ground)
+                        .shadow(color: .black.opacity(0.05), radius: 12, y: 2)
+                }
+            }
         }
     }
 

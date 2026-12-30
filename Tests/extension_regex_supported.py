@@ -3,7 +3,7 @@
 where it has to be — in a hidden probe.
 
 Build first (`./build.sh`), then `python3 Tests/extension_regex_supported.py`.
-Same harness as extension_dnr_shapes.py: a copy of build/Search.app under a
+Same harness as extension_dnr_shapes.py: a copy of build/Kern.app under a
 bundle id of its own, in a world of its own, started hidden; the copy, its
 WebKit folders and the world are removed afterwards.
 
@@ -31,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import split_view as sv  # noqa: E402
 
 sv.use("sec-regex-supported")
-BUNDLE = "com.officecommun.search.regexsupported"
+BUNDLE = "io.github.romeet9.kern.regexsupported"
 work = Path(tempfile.mkdtemp(prefix="search-regex-supported-"))
 PORT = sv.srv.server_port
 BASE = f"http://127.0.0.1:{PORT}"
@@ -92,8 +92,8 @@ sv.srv.RequestHandlerClass = Pages
 
 
 def probe_copy():
-    app = work / "Search.app"
-    shutil.copytree(Path(sv.ROOT, "build", "Search.app"), app, symlinks=True)
+    app = work / "Kern.app"
+    shutil.copytree(Path(sv.ROOT, "build", "Kern.app"), app, symlinks=True)
     subprocess.run(["/usr/libexec/PlistBuddy", "-c", f"Set :CFBundleIdentifier {BUNDLE}", str(app / "Contents/Info.plist")], check=True)
     (app / "Contents/embedded.provisionprofile").unlink(missing_ok=True)
     subprocess.run(["codesign", "-f", "-s", "-", "--entitlements", str(Path(sv.ROOT, "Search.entitlements")), "--deep", str(app)],

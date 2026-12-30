@@ -142,7 +142,7 @@ final class AccountListKeysTests: XCTestCase {
         XCTAssertTrue(browser.moveChoice(by: 1))
         XCTAssertTrue(browser.takeLitChoice())
         XCTAssertNil(browser.suggesting)
-        XCTAssertTrue(link.opened.isEmpty, "not paired: Search brings the app up itself, not in a test run")
+        XCTAssertTrue(link.opened.isEmpty, "not paired: Kern brings the app up itself, not in a test run")
     }
 
     func testArrowsMoveTheLight() {

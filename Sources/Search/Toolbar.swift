@@ -28,15 +28,16 @@ struct Toolbar: View {
     var air: CGFloat = 10
 
     /// The column's top row's height (Metrics.strip).
-    static let height: CGFloat = Metrics.strip
+    @MainActor static var height: CGFloat { Metrics.strip }
     /// Inside the card, from the card's top down, centred on the lights'
     /// line as the column's top row is.
-    static let inCard: CGFloat = 2 * (Metrics.strip / 2 - Metrics.cardGap)
+    @MainActor static var inCard: CGFloat { 2 * (Metrics.strip / 2 - Metrics.cardGap) }
     /// Arc's thin row, for Show only the site (or the page's colour) in full screen with the column
     /// folded away: no window buttons and no column row to line up with.
     static let thin: CGFloat = 34
     @MainActor static func rowHeight(_ browser: Browser) -> CGFloat {
-        browser.fullScreen && browser.folded && browser.prefs.tintsAddress ? thin : height
+        browser.fullScreen && browser.folded && browser.prefs.tintsAddress ? thin
+            : browser.columnFloats && !browser.folded ? MacLook.row : height
     }
     /// The address field: a tab's height, as it is in the column.
     private static let field: CGFloat = 28
@@ -50,20 +51,43 @@ struct Toolbar: View {
     private var foldDoor: Bool { Toolbar.keepsFoldDoor(prefs, folded: browser.folded) }
     static func keepsFoldDoor(_ prefs: Preferences, folded: Bool) -> Bool { prefs.foldButton && folded }
     private var right: Bool { prefs.sidePosition == .right }
+    /// Beside the floating column.
+    private var floating: Bool { browser.columnFloats && !browser.folded }
+    /// Arc's thin row, too low for the glass.
+    private var thinRow: Bool { Toolbar.rowHeight(browser) == Toolbar.thin }
+    private var empty: Bool { browser.active?.isBlank != false && !browser.editingInline }
 
     var body: some View {
         HStack(spacing: 8) {
             // The column folded away (⌘S) takes its Sidebar button with it:
             // the row keeps one at its start to bring it back, as Arc's does.
             if foldDoor && !right { FoldDoor(browser: browser, right: false) }
-            if prefs.helmDoors > 0 { Helm(browser: browser) }
-            AddressLine(browser: browser, height: Toolbar.field, cardAtEnd: Toolbar.cardAtEnd)
+            // The address in the middle, the buttons at the ends, and what is
+            // left between them is title bar, to move the window by.
+            HStack(spacing: 0) {
+                if prefs.helmDoors > 0 { Helm(browser: browser, gap: MacLook.wideGap).fixedSize().padding(.leading, floating && ground != .frame ? 4 : 0) }
+                DragStrip().frame(minWidth: 0, maxWidth: .infinity)
+            }
+            .frame(maxWidth: .infinity)
+            AddressLine(browser: browser, height: thinRow ? Toolbar.field : MacLook.control, cardAtEnd: Toolbar.cardAtEnd)
+                .frame(minWidth: 120, maxWidth: MacLook.address)
+                .layoutPriority(1)
                 // Its suggestions hang over the page below.
                 .zIndex(1)
-            ExtensionSlot(browser: browser, edge: .bottom, puzzle: !prefs.hidesExtensionsDoor)
+                // An empty tab has its field in the page.
+                .opacity(empty ? 0 : 1)
+                .allowsHitTesting(!empty)
+                .accessibilityHidden(empty)
+            HStack(spacing: 0) {
+                DragStrip().frame(minWidth: 0, maxWidth: .infinity)
+                ExtensionSlot(browser: browser, edge: .bottom, puzzle: !prefs.hidesExtensionsDoor).fixedSize()
+            }
+            .frame(maxWidth: .infinity)
             if foldDoor && right { FoldDoor(browser: browser, right: true) }
         }
+        .environment(\.glassRow, !thinRow)
         .padding(.horizontal, air)
+        .padding(.top, floating && ground != .card && !thinRow ? MacLook.rowDrop : 0)
         .frame(height: ground == .card ? Toolbar.inCard : Toolbar.rowHeight(browser))
         .frame(maxWidth: .infinity)
         // With Show only the site or The address bar in the page's colour,
@@ -74,14 +98,15 @@ struct Toolbar: View {
         // Title bar above and below the row's controls, as the column's top
         // row is: a press there moves the window and a double-click does
         // what the title bar's does. The band the controls sit in is theirs.
-        .background(DragStrip(reserved: .greatestFiniteMagnitude, band: 30))
+        .background(DragStrip(reserved: .greatestFiniteMagnitude, band: MacLook.control))
         // At the row's foot: on glass there is no ground to fill the row,
         // and the hairline alone, centred, crossed the buttons halfway up.
         .background(alignment: .bottom) {
             ZStack(alignment: .bottom) {
                 // In the card, the card's own ground (CardEdge); on glass
                 // the window's shows through (Glass.swift).
-                if ground != .card {
+                // Nor over the page's light, on the ground it glows on.
+                if ground != .card, !(ground == .frame && browser.hasAmbientLight) {
                     if browser.homeCanShow {
                         HomeBlend(mix: browser.washMix, atRest: browser.homeBehindChrome) {
                             ground == .frame ? Palette.frame : Palette.ground
@@ -173,7 +198,7 @@ struct PageTint: ViewModifier {
     }
 
     /// The window's ground in Dark (Palette.NS.ground), as a white level.
-    static let darkGround: CGFloat = 0.11
+    static let darkGround: CGFloat = 0.118
 
     /// The line between the tinted row and the page.
     static func edge(dark: Bool) -> Color {

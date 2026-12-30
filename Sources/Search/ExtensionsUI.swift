@@ -25,53 +25,42 @@ struct ExtensionsPage: View {
         @ObservedObject private var prefs = Shared.prefs
 
         var body: some View {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 20) {
                 if profiles.several {
                     Card {
-                        Line("Separate extensions by profile", scope) {
+                        Line("Separate extensions for each profile", scope) {
                             Switch(on: $prefs.profileExtensions)
                         }
                     }
                 }
                 Card {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 8) {
-                            Text("Add from the Chrome Web Store")
-                                .font(.system(size: 13))
-                                .foregroundStyle(Palette.ink)
-                            Spacer(minLength: 8)
-                            Pill("Open the Store") {
-                                browser.open(Browser.webStore, foreground: true)
-                            }
-                        }
-                        HStack(spacing: 8) {
-                            ZStack(alignment: .leading) {
-                                if link.isEmpty {
-                                    Text("Paste a link to an extension, or its id")
-                                        .foregroundStyle(Palette.muted.opacity(0.8))
-                                }
-                                TextField("", text: $link)
-                                    .textFieldStyle(.plain)
-                                    .foregroundStyle(Palette.ink)
-                                    .onSubmit(add)
-                            }
-                            .font(.system(size: 12.5))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .background(Palette.wash, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                            if !extensions.busy.isEmpty {
-                                Ring(size: 12)
-                            } else {
-                                Pill("Add", filled: true, action: add)
-                                    .disabled(Crx.id(in: link) == nil)
-                            }
-                        }
-                        Text("Or find it in the store and press Add to Search on its page.")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(Palette.muted)
-                            .fixedSize(horizontal: false, vertical: true)
+                    Line("Get extensions", "From the Chrome Web Store") {
+                        Pill("Open Store") { browser.open(Browser.webStore, foreground: true) }
                     }
-                    .padding(14)
+                    Rule()
+                    HStack(spacing: 8) {
+                        ZStack(alignment: .leading) {
+                            if link.isEmpty {
+                                Text("Or paste a link to one, or its id")
+                                    .foregroundStyle(Palette.muted.opacity(0.8))
+                            }
+                            TextField("", text: $link)
+                                .textFieldStyle(.plain)
+                                .foregroundStyle(Palette.ink)
+                                .onSubmit(add)
+                                .accessibilityLabel("A link to an extension, or its id")
+                        }
+                        .font(.system(size: 13))
+                        if !extensions.busy.isEmpty {
+                            Ring(size: 12)
+                        } else {
+                            Pill("Add", filled: true, action: add)
+                                .disabled(Crx.id(in: link) == nil)
+                                .opacity(Crx.id(in: link) == nil ? 0.4 : 1)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
                 }
 
                 if extensions.profile != Profile.personalID {
@@ -79,35 +68,39 @@ struct ExtensionsPage: View {
                                  name: profiles.profile(Profile.personalID).name)
                 }
 
-                Card {
-                    Line("From another browser", "What Chrome, Arc, Brave and the others added from the Chrome Web Store — installed fresh from the store, you say yes to each one") {
-                        Pill("Bring them over…") {
-                            browser.bringingExtensions = true
-                            browser.lead(to: InternalPage(.importing))
+                GroupBlock(title: "Installed") {
+                    if extensions.installed.isEmpty {
+                        Card { Nothing("No extensions yet") }
+                    } else {
+                        Card {
+                            ForEach(Array(extensions.installed.enumerated()), id: \.element.id) { index, item in
+                                if index > 0 { Rule(inset: 48) }
+                                Row(item: item, extensions: extensions)
+                            }
                         }
+                        Text("Extensions stay out of private tabs until you allow it in their … menu.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Palette.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 14)
+                            .help("One you allow can tell which tabs are private, and may keep what you visit in them.")
                     }
-                }
-
-                if extensions.installed.isEmpty {
-                    Card { Nothing("No extensions yet.") }
-                } else {
-                    Card {
-                        ForEach(Array(extensions.installed.enumerated()), id: \.element.id) { index, item in
-                            if index > 0 { Rule() }
-                            Row(item: item, extensions: extensions)
-                        }
-                    }
-                    Text("Each extension stays out of private tabs until you allow it in its … menu. One you allow can tell which tabs are private, but may still keep what you visit in them.")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Palette.muted)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Recorders(extensions: extensions)
 
-                Card {
-                    Line("Load an unpacked extension", "A folder with a manifest.json — your own, or one exported from another browser. Reload picks up what you've changed in it since.") {
-                        Pill("Choose…") { extensions.installFolder() }
+                GroupBlock(title: "Other ways to add") {
+                    Card {
+                        Line("From another browser", "Chrome, Arc, Brave and others on this Mac") {
+                            Pill("Choose…") {
+                                browser.bringingExtensions = true
+                                browser.lead(to: InternalPage(.importing))
+                            }
+                        }
+                        Rule()
+                        Line("From a folder", "One you’re making, or saved from another browser") {
+                            Pill("Choose Folder…") { extensions.installFolder() }
+                        }
                     }
                 }
 
@@ -119,12 +112,12 @@ struct ExtensionsPage: View {
             let personal = profiles.profile(Profile.personalID).name
             if prefs.profileExtensions != Extensions.separate {
                 return prefs.profileExtensions
-                    ? "Restart Search to separate extensions. Existing ones stay in \(personal). Add extensions in each other profile."
-                    : "Restart Search to share \(personal)’s extensions again. Each profile keeps its own data."
+                    ? "Restart Kern to separate extensions. Existing ones stay in \(personal). Add extensions in each other profile."
+                    : "Restart Kern to share \(personal)’s extensions again. Each profile keeps its own data."
             }
             return Extensions.separate
                 ? "Changes here apply only to \(profiles.profile(browser.profileID).name). Extensions may still use accounts from other apps on your Mac."
-                : "All profiles use the same extensions and their data. Changing this takes effect after restarting Search."
+                : "All profiles use the same extensions and their data. Changing this takes effect after restarting Kern."
         }
 
         private func add() {
@@ -148,7 +141,7 @@ struct ExtensionsPage: View {
         var body: some View {
             Card {
                 VStack(spacing: 0) {
-                    Line("From Safari apps", "Safari extensions that came inside apps in Applications, added as unpacked extensions. Only their JavaScript runs: the app's own part doesn't, so anything that needs it (native messaging, content blockers) won't work.") {
+                    Line("Use extensions from Safari apps", "Some won’t work fully here") {
                         Switch(on: $on)
                     }
                     if on {
@@ -282,7 +275,7 @@ struct ExtensionsPage: View {
                     .frame(width: 22, height: 22)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.name)
-                            .font(.system(size: 13))
+                            .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(Palette.ink)
                             .lineLimit(1)
                         Text(detail(context))
@@ -545,7 +538,7 @@ struct StoreOffer: View {
                     Image(systemName: "puzzlepiece.extension")
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(Palette.muted)
-                    Text(extensions.busy.contains(id) ? "Adding…" : "Add this extension to Search")
+                    Text(extensions.busy.contains(id) ? "Adding…" : "Add this extension to Kern")
                         .font(.system(size: 12.5))
                         .foregroundStyle(Palette.ink)
                     if extensions.busy.contains(id) {
@@ -601,12 +594,12 @@ struct HomePageLine: View {
             let current = extensions.newTabPageID
             if !askers.isEmpty {
                 Rule()
-                SettingRow(icon: "house", title: "Home page", detail: detail(askers, current)) {
+                SettingRow(title: "Home page", detail: detail(askers, current)) {
                     Picker("", selection: Binding(
                         get: { current ?? "" },
                         set: { extensions.setNewTabPage($0.isEmpty ? nil : $0) }
                     )) {
-                        Text("Search's own").tag("")
+                        Text("Kern's own").tag("")
                         Divider()
                         ForEach(askers) { Text($0.name).tag($0.id) }
                     }
@@ -640,8 +633,8 @@ struct ExtensionImportProfile: View {
         let missing = !profiles.list.contains { $0.id == (choice ?? current) }
         if Extensions.separate && (profiles.several || missing) {
             Rule()
-            Line("Add extensions to", "Only extensions go to the selected Search profile.") {
-                Picker("Search profile", selection: Binding(
+            Line("Add extensions to", "Only extensions go to the selected Kern profile.") {
+                Picker("Kern profile", selection: Binding(
                     get: { choice ?? current },
                     set: { choice = $0 }
                 )) {

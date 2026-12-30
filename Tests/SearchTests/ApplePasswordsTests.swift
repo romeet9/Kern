@@ -411,7 +411,7 @@ final class ApplePasswordsTests: XCTestCase {
         let offered = ApplePasswords.offered(many + [elsewhere], to: "accounts.example.com", besides: mine,
                                              registrable: registrable)
         XCTAssertEqual(offered, many.filter { $0.user != "user3@example.com" },
-                       "all of the site's, less the one Search's own list already has")
+                       "all of the site's, less the one Kern's own list already has")
     }
 
     func testFillIsRecognisedWithoutKeepingThePassword() {
@@ -885,8 +885,8 @@ final class ApplePasswordsTests: XCTestCase {
 
         let third = FakeHelper(code: "112233")
         let quit = await paired(third)
-        quit.disconnect(because: "Search quit")
-        XCTAssertEqual(quit.lastEnd?.why, "Search quit")
+        quit.disconnect(because: "Kern quit")
+        XCTAssertEqual(quit.lastEnd?.why, "Kern quit")
 
         // Only a pairing that was made counts: a code given up on is not one.
         let fourth = FakeHelper(code: "445566")
@@ -901,7 +901,7 @@ final class ApplePasswordsTests: XCTestCase {
     func testQuitStillDropsTheKey() async {
         let fake = FakeHelper(code: "246810")
         let apple = await paired(fake, keepAliveEvery: 0.02)
-        apple.disconnect(because: "Search quit")
+        apple.disconnect(because: "Kern quit")
         XCTAssertEqual(apple.state, .idle)
         XCTAssertTrue(fake.ended)
         XCTAssertTrue(fake.stopped)
@@ -977,7 +977,7 @@ final class ApplePasswordsTests: XCTestCase {
         var fds = [proc_fdinfo](repeating: proc_fdinfo(), count: 64)
         let listed = proc_pidinfo(child.pid, PROC_PIDLISTFDS, 0, &fds, Int32(fds.count * MemoryLayout<proc_fdinfo>.size))
         let open = fds.prefix(Int(listed) / MemoryLayout<proc_fdinfo>.size).map(\.proc_fd)
-        XCTAssertTrue(open.allSatisfy { $0 <= 2 }, "nothing of Search's open files: \(open)")
+        XCTAssertTrue(open.allSatisfy { $0 <= 2 }, "nothing of Kern's open files: \(open)")
         kill(child.pid, SIGTERM)
         let ended = await settle { !child.isRunning }
         XCTAssertTrue(ended)
@@ -1005,7 +1005,7 @@ final class ApplePasswordsTests: XCTestCase {
         }
         kill(child.pid, SIGUSR1)
         let ended = await settle { !child.isRunning }
-        XCTAssertTrue(ended, "a signal Search ignores ends it")
+        XCTAssertTrue(ended, "a signal Kern ignores ends it")
     }
 
     /// The log tells a keeper that ended by itself (its socket gone with it)
@@ -1063,7 +1063,7 @@ final class ApplePasswordsTests: XCTestCase {
         XCTAssertEqual(first.state, .paired, first.trouble ?? "")
         XCTAssertEqual(pairings.kept?.helper, kept.keeper.helperID)
         let keeping = await settle { kept.keeper.keeping }
-        XCTAssertTrue(keeping, "the keeper is told to outlive Search")
+        XCTAssertTrue(keeping, "the keeper is told to outlive Kern")
 
         first.quitting()
         try? await Task.sleep(nanoseconds: 100_000_000)
@@ -1142,11 +1142,11 @@ final class ApplePasswordsTests: XCTestCase {
         _ = await settle { kept.keeper.keeping }
         apple.quitting()
         let checked = await settle { asked >= 2 }
-        XCTAssertTrue(checked, "asked while Search is away")
-        XCTAssertFalse(kept.ended, "Search still there")
+        XCTAssertTrue(checked, "asked while Kern is away")
+        XCTAssertFalse(kept.ended, "Kern still there")
         there = false
         let ended = await settle { kept.ended }
-        XCTAssertTrue(ended, "Search gone: the keeper ends")
+        XCTAssertTrue(ended, "Kern gone: the keeper ends")
         XCTAssertTrue(fake.stopped)
     }
 
@@ -1446,7 +1446,7 @@ final class ApplePasswordsTests: XCTestCase {
         XCTAssertFalse(kept.keeper.keeping)
         apple.quitting()
         let ended = await settle { kept.ended }
-        XCTAssertTrue(ended, "ends with Search")
+        XCTAssertTrue(ended, "ends with Kern")
         XCTAssertTrue(fake.stopped)
     }
 
@@ -1502,11 +1502,11 @@ final class ApplePasswordsTests: XCTestCase {
         XCTAssertEqual(first.state, .paired, first.trouble ?? "")
         _ = await settle { kept.keeper.keeping }
         try? await Task.sleep(nanoseconds: 500_000_000)
-        XCTAssertEqual(fake.tabEvents.count, 0, "not while Search is there")
+        XCTAssertEqual(fake.tabEvents.count, 0, "not while Kern is there")
 
         first.quitting()
         let nudged = await settle { fake.tabEvents.count >= 2 }
-        XCTAssertTrue(nudged, "nudged while Search is away")
+        XCTAssertTrue(nudged, "nudged while Kern is away")
         XCTAssertEqual(Set(fake.tabEvents.last?.keys.map { $0 } ?? []), ["cmd", "tabId", "event"], "nothing about a page")
 
         let second = kept.apple(pairings)
@@ -1515,7 +1515,7 @@ final class ApplePasswordsTests: XCTestCase {
         try? await Task.sleep(nanoseconds: 100_000_000)
         let back = fake.tabEvents.count
         try? await Task.sleep(nanoseconds: 600_000_000)
-        XCTAssertEqual(fake.tabEvents.count, back, "not once a Search is back")
+        XCTAssertEqual(fake.tabEvents.count, back, "not once a Kern is back")
         second.disconnect(because: "test")
     }
 
@@ -1540,10 +1540,10 @@ final class ApplePasswordsTests: XCTestCase {
         chosen = false
         apple.keepChanged()
         let released = await settle { !kept.keeper.keeping }
-        XCTAssertTrue(released, "off: the keeper ends with this Search")
+        XCTAssertTrue(released, "off: the keeper ends with this Kern")
         XCTAssertNil(pairings.kept)
         XCTAssertFalse(apple.kept)
-        XCTAssertEqual(apple.state, .paired, "still paired until Search quits")
+        XCTAssertEqual(apple.state, .paired, "still paired until Kern quits")
 
         chosen = true
         apple.keepChanged()
@@ -1585,15 +1585,15 @@ final class ApplePasswordsTests: XCTestCase {
 
         chosen = true
         apple.keepChanged()
-        XCTAssertFalse(apple.kept, "Search's own helper can't be kept")
+        XCTAssertFalse(apple.kept, "Kern's own helper can't be kept")
         XCTAssertNil(pairings.kept)
-        XCTAssertTrue(apple.keptFromNextConnect, "Settings says this pairing still ends with Search")
+        XCTAssertTrue(apple.keptFromNextConnect, "Settings says this pairing still ends with Kern")
         let detail = ApplePasswordsCard.connectedDetail(kept: false, fromNextConnect: true, fillsPasswords: true)
-        XCTAssertTrue(detail.hasPrefix("Until Search quits"))
+        XCTAssertTrue(detail.hasPrefix("Until Kern quits"))
         XCTAssertTrue(detail.contains("Connect again"))
 
         await apple.reconnect()
-        XCTAssertTrue(own.stopped, "Search's own helper let go")
+        XCTAssertTrue(own.stopped, "Kern's own helper let go")
         XCTAssertEqual(apple.state, .code, apple.trouble ?? "")
         await apple.enter("246810")
         XCTAssertEqual(apple.state, .paired, apple.trouble ?? "")
@@ -1637,10 +1637,10 @@ final class ApplePasswordsTests: XCTestCase {
         async let picking: Void = second.resume()
         // The first still holds the keeper for a moment, then quits.
         try? await Task.sleep(nanoseconds: 400_000_000)
-        XCTAssertNotNil(pairings.kept, "not forgotten while the last Search is letting go")
+        XCTAssertNotNil(pairings.kept, "not forgotten while the last Kern is letting go")
         first.quitting()
         await picking
-        XCTAssertEqual(second.state, .paired, "picked up once the last Search let go")
+        XCTAssertEqual(second.state, .paired, "picked up once the last Kern let go")
         XCTAssertNotNil(pairings.kept)
         XCTAssertFalse(kept.ended)
         XCTAssertEqual(fake.handshakes, 1)

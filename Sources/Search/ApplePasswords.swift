@@ -34,7 +34,7 @@ import Security
 //   helper is kept running for as long as the pairing lasts: told every few
 //   minutes, and on wake, that a tab came to the front, as Apple's extension
 //   tells it on every tab switch. Not while unpaired. Why a helper ended is
-//   logged (#1122): `log show --predicate 'subsystem == "com.officecommun.search"
+//   logged (#1122): `log show --predicate 'subsystem == "io.github.romeet9.kern"
 //   AND category == "ApplePasswords"' --info --last 1d`.
 // - Only names are asked for, when the caret is in a sign-in box on an https
 //   page of an ordinary tab. A password is asked for once you pick its
@@ -143,7 +143,7 @@ final class ApplePasswords: ObservableObject {
     })
     /// Why the helper ended or a pairing was dropped (#1122): states,
     /// durations, command numbers. Never a key, a code, a name or a site.
-    nonisolated static let log = Logger(subsystem: "com.officecommun.search", category: "ApplePasswords")
+    nonisolated static let log = Logger(subsystem: "io.github.romeet9.kern", category: "ApplePasswords")
     /// How often a paired helper is told a tab came to the front.
     nonisolated static let keepAliveEvery: TimeInterval = 240
 
@@ -324,7 +324,7 @@ final class ApplePasswords: ObservableObject {
         if let lastEnd {
             Self.log.notice("Pairing again: the last pairing ended \(Int(began.timeIntervalSince(lastEnd.at)), privacy: .public)s ago because \(lastEnd.why, privacy: .public)")
         } else {
-            Self.log.notice("Pairing: no pairing before this one since Search started")
+            Self.log.notice("Pairing: no pairing before this one since Kern started")
         }
         state = .starting
         do {
@@ -355,9 +355,9 @@ final class ApplePasswords: ObservableObject {
             // (a launch constraint violation, signal 9 after 0s).
             if case ApplePasswordsError.gone? = error as? ApplePasswordsError, !heard,
                Date().timeIntervalSince(began) < goneAtOnce, entitled {
-                Self.log.notice("The helper was stopped as it started: its launch constraint doesn't admit Search on this macOS")
+                Self.log.notice("The helper was stopped as it started: its launch constraint doesn't admit Kern on this macOS")
                 refused = true
-                fail(Unavailable(errorDescription: "Apple's Passwords helper isn't available to Search on this version of macOS"), stop: true)
+                fail(Unavailable(errorDescription: "Apple's Passwords helper isn't available to Kern on this version of macOS"), stop: true)
                 return
             }
             fail(error, stop: true)
@@ -412,7 +412,7 @@ final class ApplePasswords: ObservableObject {
 
     /// Back to nothing: the helper told goodbye and stopped, every secret
     /// dropped. Also when the switch goes off and when Search quits.
-    func disconnect(because why: String = "asked in Search") {
+    func disconnect(because why: String = "asked in Kern") {
         // Nothing held yet while the last Search's pairing is being picked
         // up: a pairing card cancelled meanwhile (it waits on the pick-up)
         // has nothing to let go, and the pick-up decides about the kept
@@ -466,7 +466,7 @@ final class ApplePasswords: ObservableObject {
         guard state == .paired else { return }
         guard let link = link as? KeptLink else {
             if keeps() {
-                Self.log.notice("Stay connected turned on while paired through Search's own helper: this pairing ends with Search, the next Connect is kept")
+                Self.log.notice("Stay connected turned on while paired through Kern's own helper: this pairing ends with Kern, the next Connect is kept")
             }
             return
         }
@@ -492,7 +492,7 @@ final class ApplePasswords: ObservableObject {
     /// code now, rather than an unexpected one at the next launch.
     func reconnect() async {
         guard keptFromNextConnect else { return }
-        disconnect(because: "connecting again to stay connected after Search quits")
+        disconnect(because: "connecting again to stay connected after Kern quits")
         await connect()
     }
 
@@ -592,10 +592,10 @@ final class ApplePasswords: ObservableObject {
     func quitting() {
         guard link != nil || state != .idle else { return }
         guard state == .paired, kept, keeps(), let link = link as? KeptLink else {
-            disconnect(because: "Search quit")
+            disconnect(because: "Kern quit")
             return
         }
-        Self.log.notice("Search quit: the pairing stays with the keeper, \(self.context, privacy: .public)")
+        Self.log.notice("Kern quit: the pairing stays with the keeper, \(self.context, privacy: .public)")
         keepAlive?.cancel()
         keepAlive = nil
         link.onEnd = nil
@@ -916,12 +916,12 @@ final class ApplePasswords: ObservableObject {
         switch error {
         case let error as Unavailable: return error.errorDescription ?? "Apple Passwords isn't available"
         case ApplePasswordsError.timedOut: return "Apple's Passwords helper didn't answer"
-        case ApplePasswordsError.gone: return "Apple's Passwords helper wouldn't run for this copy of Search"
+        case ApplePasswordsError.gone: return "Apple's Passwords helper wouldn't run for this copy of Kern"
         case ApplePasswordsError.notTheHelper: return "The pairing couldn't be checked. Connect again."
         case ApplePasswordsError.neverSave: return "Apple Passwords is set to never save for this site"
         case ApplePasswordsError.status(5): return "Apple Passwords declined the save"
         case ApplePasswordsError.badHello, ApplePasswordsError.malformed:
-            return "Apple's Passwords helper answered in a way Search doesn't know"
+            return "Apple's Passwords helper answered in a way Kern doesn't know"
         default: return "Apple Passwords isn't available on this Mac"
         }
     }

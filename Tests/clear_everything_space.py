@@ -90,7 +90,7 @@ if OWN:
     sv.APP = OWN
     BUNDLE = subprocess.run(["defaults", "read", f"{OWN}/Contents/Info", "CFBundleIdentifier"],
                             capture_output=True, text=True).stdout.strip()
-    assert BUNDLE.startswith("com.officecommun.search.") and BUNDLE != "com.officecommun.search.probe", BUNDLE
+    assert BUNDLE.startswith("io.github.romeet9.kern.") and BUNDLE != "io.github.romeet9.kern.probe", BUNDLE
     HOME = os.path.expanduser("~")
     PLACES = [f"{HOME}/Library/WebKit/{BUNDLE}", f"{HOME}/Library/Caches/{BUNDLE}"]
 

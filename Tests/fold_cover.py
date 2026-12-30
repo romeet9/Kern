@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """⌘S on a page slow to draw at its new size, in a hidden probe (idea 737).
 
+With Resize the page as it slides off (on, see fold_follows.py).
 Build first (`./build.sh`), then `python3 Tests/fold_cover.py`. It uses the
 split suite's harness: started hidden in a world of its own, no window shown,
 moved or resized, everything removed afterwards.
@@ -71,14 +72,14 @@ def from_peek(label):
 
 
 try:
-    sv.setup(sidebar=True); sv.launch()
+    sv.setup(sidebar=True, **{"sidebar.liveReflow": False}); sv.launch()
     check("card")
     from_peek("card")
     sv.quit()
-    sv.setup(**{"sidebar": True, "layout.cards": False}); sv.launch()
+    sv.setup(**{"sidebar": True, "layout.cards": False, "sidebar.liveReflow": False}); sv.launch()
     check("edge to edge")
     sv.quit()
-    sv.setup(**{"sidebar": True, "motion.instant": True}); sv.launch()
+    sv.setup(**{"sidebar": True, "motion.instant": True, "sidebar.liveReflow": False}); sv.launch()
     check("Reduce animations", slides=False)
 finally:
     t.done(); sv.finish()

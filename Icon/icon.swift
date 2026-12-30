@@ -1,212 +1,96 @@
-// The app's icon, drawn rather than exported: the mark is Drice's
-// Subtract.svg, read from its own path data rather than loaded as an image,
-// so it stays a crisp vector at every size instead of a raster scaled up.
-// The icon puts it on a plate — a Dock icon has to be an opaque square
-// whether the logo itself wants a background or not.
+// The app's icon, Dawn, drawn rather than exported: a glass disc with one line
+// in it, over a sunrise. Three layers, so macOS can light, darken and tint it.
+//
+//   swift Icon/icon.swift AppIcon.iconset [AppIcon.icon]
+//
+// The iconset becomes the .icns. The second path gets the same icon as an Icon
+// Composer document, which build.sh compiles with Xcode's actool, where there
+// is one, for the Dock's Dark, Clear and Tinted styles.
 
 import AppKit
 
-let out = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "AppIcon.iconset")
-
-/// A dev build (build.sh) puts the mark on a yellow plate rather than a white
-/// one, as Chrome Canary does, so the build from a worktree and the installed
-/// app are told apart at a glance: in the Dock, in ⌘Tab, at 16 points.
+let set = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "AppIcon.iconset")
+let fm = FileManager.default
+/// A dev build (build.sh) stands on plain yellow instead of the sunrise, so it
+/// is never mistaken for the installed app.
 let dev = ProcessInfo.processInfo.environment["SEARCH_DEV"] == "1"
-let plateColor = dev ? NSColor(srgbRed: 1.0, green: 0.8, blue: 0.2, alpha: 1) : NSColor.white
-try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-
-/// Drice's Subtract.svg (22 September 2026): a pill with an S cut out of it,
-/// on its own 608 × 276 canvas. The same path is in Design.swift's
-/// `Logomark` and in the website's mark — one shape, three places.
-let canvas = (width: 608.0, height: 276.0)
-let markData = "M469.443 0C545.471 0.00013198 607.103 61.6325 607.104 137.66C607.104 213.688 545.471 275.321 469.443 275.321H137.66C61.6323 275.321 0 213.688 0 137.66C0.00016085 61.6325 61.6325 0.000140192 137.66 0H469.443ZM138.104 51.5977C127.234 51.5977 117.512 53.5115 108.938 57.3389C100.518 61.0132 93.8581 66.2188 88.959 72.9551C84.2132 79.5381 81.8398 87.3464 81.8398 96.3789C81.8399 105.258 83.6773 112.607 87.3516 118.425C91.0258 124.089 95.9251 128.682 102.049 132.203C108.173 135.571 114.833 138.327 122.028 140.471L151.652 149.197C158.389 151.188 163.9 154.249 168.187 158.383C172.473 162.516 174.617 168.028 174.617 174.917C174.617 182.572 171.402 188.849 164.972 193.748C158.695 198.494 150.122 200.867 139.252 200.867C132.21 200.867 125.702 199.413 119.731 196.504C113.914 193.442 109.091 189.308 105.264 184.103C101.436 178.744 99.2169 172.697 98.6045 165.961H97.6855L75.4102 171.013C76.3287 180.658 79.697 189.308 85.5146 196.963C91.3322 204.618 98.9103 210.665 108.249 215.104C117.741 219.544 128.076 221.765 139.252 221.765C151.193 221.765 161.68 219.774 170.713 215.794C179.746 211.813 186.711 206.225 191.61 199.029C196.662 191.834 199.188 183.414 199.188 173.769C199.188 164.124 197.352 156.239 193.678 150.115C190.003 143.838 185.104 138.863 178.98 135.188C172.857 131.514 166.044 128.605 158.542 126.462L128.229 117.735C121.799 115.898 116.516 113.219 112.383 109.698C108.402 106.177 106.412 101.354 106.412 95.2305C106.412 88.188 109.168 82.6758 114.68 78.6953C120.344 74.5619 128.152 72.4951 138.104 72.4951C147.901 72.4952 155.939 74.9448 162.216 79.8438C168.493 84.7428 172.397 91.1729 173.928 99.1338H174.847L196.663 93.8525C195.745 85.5853 192.605 78.3131 187.247 72.0361C181.889 65.6061 174.923 60.6306 166.35 57.1094C157.929 53.4351 148.514 51.5977 138.104 51.5977Z"
-
-/// A tiny reader for the one path the mark is: absolute M, L, H, V, C, Z —
-/// what Figma writes for a flattened shape, and nothing else.
-func svgCommands(_ d: String) -> [(Character, [CGFloat])] {
-    var out: [(Character, [CGFloat])] = []
-    var current: Character?
-    var numbers: [CGFloat] = []
-    var token = ""
-    func flushNumber() {
-        if !token.isEmpty, let v = Double(token) { numbers.append(CGFloat(v)) }
-        token = ""
-    }
-    for ch in d {
-        if "MLHVCZmlhvcz".contains(ch) {
-            flushNumber()
-            if let current { out.append((current, numbers)) }
-            current = ch
-            numbers = []
-        } else if ch == " " || ch == "," {
-            flushNumber()
-        } else if ch == "-" && !token.isEmpty && !token.hasSuffix("e") {
-            flushNumber()
-            token = "-"
-        } else {
-            token.append(ch)
-        }
-    }
-    flushNumber()
-    if let current { out.append((current, numbers)) }
-    return out
+let rgb = CGColorSpace(name: CGColorSpace.sRGB)!
+func col(_ h: Int, _ a: CGFloat = 1) -> CGColor { CGColor(srgbRed: CGFloat(h >> 16 & 255)/255, green: CGFloat(h >> 8 & 255)/255, blue: CGFloat(h & 255)/255, alpha: a) }
+func grad(_ a: CGColor, _ b: CGColor) -> CGGradient { CGGradient(colorsSpace: rgb, colors: [a, b] as CFArray, locations: [0, 1])! }
+func bitmap(_ px: Int, _ draw: (CGContext) -> Void) -> Data {
+    let c = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0, space: rgb, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    c.translateBy(x: 0, y: CGFloat(px)); c.scaleBy(x: CGFloat(px)/1024, y: -CGFloat(px)/1024); c.interpolationQuality = .high
+    draw(c); return NSBitmapImageRep(cgImage: c.makeImage()!).representation(using: .png, properties: [:])!
 }
-
-/// The mark, fit to `fraction` of `plate`'s width and centred on it. SVG's y
-/// grows downward and AppKit's upward, so every y is flipped on the way in;
-/// the S is a hole, so the path is filled even-odd.
-func markPath(in plate: NSRect, fraction: CGFloat) -> NSBezierPath {
-    let scale = plate.width * fraction / canvas.width
-    let ox = plate.midX - canvas.width * scale / 2
-    let oy = plate.midY - canvas.height * scale / 2
-    func pt(_ x: CGFloat, _ y: CGFloat) -> NSPoint {
-        NSPoint(x: ox + x * scale, y: oy + (canvas.height - y) * scale)
-    }
-    let path = NSBezierPath()
-    path.windingRule = .evenOdd
-    var last = NSPoint.zero
-    var start = NSPoint.zero
-    for (c, n) in svgCommands(markData) {
-        switch c {
-        case "M": last = NSPoint(x: n[0], y: n[1]); start = last; path.move(to: pt(n[0], n[1]))
-        case "L": last = NSPoint(x: n[0], y: n[1]); path.line(to: pt(n[0], n[1]))
-        case "H": last.x = n[0]; path.line(to: pt(last.x, last.y))
-        case "V": last.y = n[0]; path.line(to: pt(last.x, last.y))
-        case "C":
-            var k = 0
-            while k + 5 < n.count {
-                path.curve(to: pt(n[k + 4], n[k + 5]), controlPoint1: pt(n[k], n[k + 1]), controlPoint2: pt(n[k + 2], n[k + 3]))
-                last = NSPoint(x: n[k + 4], y: n[k + 5])
-                k += 6
-            }
-        case "Z": path.close(); last = start
-        default: break
-        }
-    }
-    return path
-}
-
-func draw(_ size: CGFloat) -> NSImage {
-    let image = NSImage(size: NSSize(width: size, height: size))
-    image.lockFocus()
-    defer { image.unlockFocus() }
-
-    // Apple's grid: the shape takes 824 of 1024, and its corners are 22.37%.
-    let s = size / 1024
-    let plate = NSRect(x: 100 * s, y: 100 * s, width: 824 * s, height: 824 * s)
-    let radius = 824 * 0.2237 * s
-    let shape = NSBezierPath(roundedRect: plate, xRadius: radius, yRadius: radius)
-
-    // A soft shadow under the plate, the way every icon on the Dock has one.
-    NSGraphicsContext.saveGraphicsState()
-    let shadow = NSShadow()
-    shadow.shadowColor = NSColor.black.withAlphaComponent(0.18)
-    shadow.shadowBlurRadius = 24 * s
-    shadow.shadowOffset = NSSize(width: 0, height: -10 * s)
-    shadow.set()
-    plateColor.setFill()
-    shape.fill()
-    NSGraphicsContext.restoreGraphicsState()
-
-    // The mark, black on the plate, at the proportion of Drice's search.jpg
-    // (22 September 2026): 607 of a 1000-wide canvas, which on a plate that
-    // is 824 of 1024 comes to three quarters of the plate.
-    NSColor(red: 0.09, green: 0.09, blue: 0.09, alpha: 1).setFill()
-    markPath(in: plate, fraction: 0.754).fill()
-    return image
-}
-
-func write(_ image: NSImage, to url: URL, pixels: Int) {
-    guard let tiff = image.tiffRepresentation,
-          let rep = NSBitmapImageRep(data: tiff)
-    else { return }
-    // The bitmap is asked for at the pixel size, whatever the screen thinks.
-    let sized = NSBitmapImageRep(
-        bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels,
-        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-    )!
-    sized.size = NSSize(width: pixels, height: pixels)
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: sized)
-    NSGraphicsContext.current?.imageInterpolation = .high
-    rep.draw(in: NSRect(x: 0, y: 0, width: pixels, height: pixels))
-    NSGraphicsContext.restoreGraphicsState()
-    guard let png = sized.representation(using: .png, properties: [:]) else { return }
-    try? png.write(to: url)
-}
-
-for points in [16, 32, 128, 256, 512] {
-    for scale in [1, 2] {
-        let pixels = points * scale
-        let image = draw(CGFloat(pixels))
-        let name = scale == 1 ? "icon_\(points)x\(points).png" : "icon_\(points)x\(points)@2x.png"
-        write(image, to: out.appendingPathComponent(name), pixels: pixels)
+func background(_ c: CGContext) {
+    let all: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+    if dev { c.setFillColor(col(0xFFCC33)); c.fill(CGRect(x: 0, y: 0, width: 1024, height: 1024)); return }
+    c.drawLinearGradient(grad(col(0xFFC9A6), col(0xA78BFF)), start: .zero, end: CGPoint(x: 0, y: 1024), options: all)
+    for (x, y, r, h) in [(840.0, 123.0, 676.0, 0xFFE27A), (123.0, 922.0, 696.0, 0x4F93FF)] {
+        let p = CGPoint(x: x, y: y); c.drawRadialGradient(grad(col(h), col(h, 0)), startCenter: p, startRadius: 0, endCenter: p, endRadius: r, options: [])
     }
 }
-print("drew: \(out.path)")
-
-// The same icon as an Icon Composer document, when a second path is given.
-// macOS 26 lets the Dock show icons Dark, Clear or Tinted, and it can only
-// do that well with an icon that says what each style should be: from the
-// flat image above it made a darkened plate with the black mark still on
-// it, black on black (#337). Here the plate and the mark are separate, so
-// Dark turns them round — a white mark on the ink colour, the S showing the
-// plate through it — and Tinted gets a white mark whose brightness the
-// system tints. The light look is left as it is: the same white, the same
-// ink, the mark at the same size, and no glass, gloss or shadow of its own.
-// build.sh compiles it with actool; the images above stay the .icns.
-if CommandLine.arguments.count > 2 {
-    let doc = URL(fileURLWithPath: CommandLine.arguments[2])
-    let assets = doc.appendingPathComponent("Assets")
-    try? FileManager.default.removeItem(at: doc)
-    try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
-
-    // An Icon Composer canvas is the plate, 1024 points across; the mark
-    // takes the same share of it as it does of the plate drawn above.
-    let width = 1024 * 0.754
-    let height = width * canvas.height / canvas.width
-    let svg = """
-    <svg xmlns="http://www.w3.org/2000/svg" width="\(width)" height="\(height)" viewBox="0 0 \(Int(canvas.width)) \(Int(canvas.height))">\
-    <path fill-rule="evenodd" fill="#171717" d="\(markData)"/></svg>
-    """
-    try svg.write(to: assets.appendingPathComponent("mark.svg"), atomically: true, encoding: .utf8)
-
-    let white = #"{ "solid" : "srgb:1.00000,1.00000,1.00000,1.00000" }"#
-    let yellow = #"{ "solid" : "srgb:1.00000,0.80000,0.20000,1.00000" }"#
-    let ink = #"{ "solid" : "srgb:0.09000,0.09000,0.09000,1.00000" }"#
-    // A dev build keeps its yellow in Dark too: the plate yellow in light,
-    // the mark yellow on ink in dark.
-    let plate = dev ? yellow : white
-    let json = """
-    {
-      "fill" : \(plate),
-      "fill-specializations" : [
-        { "value" : \(plate) },
-        { "appearance" : "dark", "value" : \(ink) }
-      ],
-      "groups" : [
-        {
-          "layers" : [
-            {
-              "name" : "mark",
-              "image-name" : "mark.svg",
-              "glass" : false,
-              "fill-specializations" : [
-                { "value" : \(ink) },
-                { "appearance" : "dark", "value" : \(plate) },
-                { "appearance" : "tinted", "value" : \(white) }
-              ]
-            }
-          ],
-          "shadow" : { "kind" : "none", "opacity" : 0.5 },
-          "specular" : false,
-          "translucency" : { "enabled" : false, "value" : 0.5 }
-        }
-      ],
-      "supported-platforms" : { "squares" : [ "macOS" ] }
-    }
-    """
-    try json.write(to: doc.appendingPathComponent("icon.json"), atomically: true, encoding: .utf8)
-    print("wrote: \(doc.path)")
+let disc = CGPath(ellipseIn: CGRect(x: 222, y: 222, width: 580, height: 580), transform: nil)
+let line = CGPath(roundedRect: CGRect(x: 480, y: 344, width: 64, height: 336), cornerWidth: 32, cornerHeight: 32, transform: nil)
+// Outside-only shadow, so the glass stays bright.
+func shadow(_ c: CGContext, _ p: CGPath, _ s: CGFloat, y: CGFloat, blur: CGFloat, _ k: CGColor) {
+    c.saveGState(); c.addRect(CGRect(x: -500, y: -500, width: 2024, height: 2024)); c.addPath(p); c.clip(using: .evenOdd)
+    c.setShadow(offset: CGSize(width: 0, height: -y*s), blur: blur*s, color: k); c.setFillColor(col(0)); c.addPath(p); c.fillPath(); c.restoreGState()
 }
+func edge(_ c: CGContext, _ p: CGPath, _ w: CGFloat, _ a: CGFloat, _ b: CGFloat) {
+    c.saveGState(); c.addPath(p); c.clip(); c.addPath(p); c.setLineWidth(w*2); c.replacePathWithStrokedPath(); c.clip()
+    let r = p.boundingBox; c.drawLinearGradient(grad(col(0xFFFFFF, a), col(0xFFFFFF, b)), start: r.origin, end: CGPoint(x: r.minX, y: r.maxY), options: []); c.restoreGState()
+}
+func fill(_ c: CGContext, _ p: CGPath, _ a: CGColor, _ b: CGColor) {
+    c.saveGState(); c.addPath(p); c.clip(); let r = p.boundingBox
+    c.drawLinearGradient(grad(a, b), start: r.origin, end: CGPoint(x: r.minX, y: r.maxY), options: []); c.restoreGState()
+}
+func icon(_ px: Int) -> Data { bitmap(px) { c in
+    let s = CGFloat(px)/1024*0.8047, plate = CGPath(roundedRect: CGRect(x: 0, y: 0, width: 1024, height: 1024), cornerWidth: 229, cornerHeight: 229, transform: nil)
+    // Apple's grid: an 824 plate on 1024, on whole pixels. At small sizes macOS
+    // frames a plate in grey unless its edges are clean, so no shadow there.
+    let unit = 1024/CGFloat(px), inset = (100/unit).rounded()*unit, side = 1024 - 2*inset
+    c.translateBy(x: inset, y: inset); c.scaleBy(x: side/1024, y: side/1024)
+    if px > 64 { shadow(c, plate, s, y: 14, blur: 34, col(0, 0.22)) }
+    c.saveGState(); c.addPath(plate); c.clip(); background(c); c.restoreGState()
+    shadow(c, disc, s, y: 24, blur: 48, col(0x3B1E8A, 0.3))
+    fill(c, disc, col(0xFFFFFF, 0.96), col(0xFFFFFF, 0.64)); edge(c, disc, 9, 1, 0.75)
+    shadow(c, line, s, y: 12, blur: 20, col(0x3A1FA8, 0.36))
+    fill(c, line, col(0x8B6BFF), col(0x5B35E6)); edge(c, line, 4, 0.6, 0.05)
+} }
+try fm.createDirectory(at: set, withIntermediateDirectories: true)
+// No 16 or 32 pixel picture: macOS 26 frames those in grey whatever is in them,
+// and draws them clean from the larger ones when they aren't there.
+for (points, scale) in [(32, 2), (128, 1), (128, 2), (256, 1), (256, 2), (512, 1), (512, 2)] {
+    try icon(points * scale).write(to: set.appendingPathComponent("icon_\(points)x\(points)\(scale == 2 ? "@2x" : "").png"))
+}
+guard CommandLine.arguments.count > 2 else { exit(0) }
+let doc = URL(fileURLWithPath: CommandLine.arguments[2]), assets = doc.appendingPathComponent("Assets"); try? fm.removeItem(at: doc); try fm.createDirectory(at: assets, withIntermediateDirectories: true)
+try bitmap(1024, background).write(to: assets.appendingPathComponent("background.png"))
+func svg(_ s: String) -> Data { Data("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1024\" height=\"1024\" viewBox=\"0 0 1024 1024\">\(s)</svg>".utf8) }
+try svg("<circle cx=\"512\" cy=\"512\" r=\"290\" fill=\"#FFFFFF\"/>").write(to: assets.appendingPathComponent("disc.svg"))
+try svg("<rect x=\"480\" y=\"344\" width=\"64\" height=\"336\" rx=\"32\" fill=\"#6F4BF2\"/>").write(to: assets.appendingPathComponent("line.svg"))
+let json = """
+{
+  "fill" : { "solid" : "srgb:0.65490,0.54510,1.00000,1.00000" },
+  "fill-specializations" : [
+    { "value" : { "solid" : "srgb:0.65490,0.54510,1.00000,1.00000" } },
+    { "appearance" : "dark", "value" : { "solid" : "srgb:0.08000,0.06500,0.15000,1.00000" } }
+  ],
+  "groups" : [
+    { "layers" : [ { "name" : "line", "image-name" : "line.svg", "glass" : true,
+        "fill-specializations" : [
+          { "value" : { "solid" : "srgb:0.43500,0.29400,0.94900,1.00000" } },
+          { "appearance" : "dark", "value" : { "solid" : "srgb:0.82000,0.75000,1.00000,1.00000" } },
+          { "appearance" : "tinted", "value" : { "solid" : "srgb:1.00000,1.00000,1.00000,1.00000" } } ] } ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.5 }, "specular" : true, "translucency" : { "enabled" : false, "value" : 0.5 } },
+    { "layers" : [ { "name" : "disc", "image-name" : "disc.svg", "glass" : true } ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.5 }, "specular" : true, "translucency" : { "enabled" : true, "value" : 0.4 } },
+    { "layers" : [ { "name" : "background", "image-name" : "background.png", "glass" : false,
+        "opacity-specializations" : [ { "value" : 1 }, { "appearance" : "dark", "value" : 0.3 }, { "appearance" : "tinted", "value" : 0 } ] } ],
+      "shadow" : { "kind" : "none", "opacity" : 0.5 }, "specular" : false, "translucency" : { "enabled" : false, "value" : 0.5 } }
+  ],
+  "supported-platforms" : { "squares" : [ "macOS" ] }
+}
+"""
+try Data(json.utf8).write(to: doc.appendingPathComponent("icon.json"))

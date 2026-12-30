@@ -89,7 +89,7 @@ def case_reachable(t):
     # Every result names its section and group.
     found = settings(find="video")["found"]
     t.ok("results carry section and group", found and all(i["page"] and i["groupTitle"] for i in found), found)
-    t.ok("…in Browsing › Video", any(i["page"] == "browsing" and i["groupTitle"] == "Video" for i in found))
+    t.ok("…in Websites › Floating Video", any(i["place"] == "float" for i in found), [i["place"] for i in found])
     drawn = [i for i in items if not i["findOnly"] and not i["within"]]
     shown = [i for i in drawn if not i["advanced"]]
     # Cut in half on 27 Nov 2026, from 163: a budget, not a rule.
@@ -100,14 +100,14 @@ def case_reachable(t):
                       ("advanced", "bench")]:
         found = settings(find=words)["found"]
         t.ok(f"“{words}” finds {id}", any(i["id"] == id for i in found), [i["id"] for i in found])
-    t.ok("twelve sections, What's New first and Themes among them (#1318)",
-         len(every["pages"]) == 12 and every["pages"][0] == "whatsNew" and "themes" in every["pages"], every["pages"])
+    t.ok("twelve sections, General first and About last",
+         len(every["pages"]) == 12 and every["pages"][0] == "general" and every["pages"][-1] == "about", every["pages"])
     # Old addresses land in the new sections.
     sv.cmd({"do": "ui", "show": "search://settings/shortcuts"}); time.sleep(0.6)
-    t.ok("search://settings/shortcuts opens Keyboard & Mouse", settings()["settingsPage"] == "keyboard",
+    t.ok("search://settings/shortcuts opens Keyboard Shortcuts", settings()["settingsPage"] == "shortcuts",
          settings()["settingsPage"])
     sv.cmd({"do": "ui", "show": "search://settings/downloads"}); time.sleep(0.6)
-    t.ok("search://settings/downloads opens General", settings()["settingsPage"] == "general")
+    t.ok("search://settings/downloads opens Downloads", settings()["settingsPage"] == "downloads")
 
 
 def case_defaults(t):

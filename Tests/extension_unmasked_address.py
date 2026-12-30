@@ -3,7 +3,7 @@
 Chrome, not webkit-masked-url://hidden/ (#1727), in a hidden probe.
 
 Build first (`./build.sh`), then `python3 Tests/extension_unmasked_address.py`.
-It runs a copy of build/Search.app under a bundle id of its own, in a world
+It runs a copy of build/Kern.app under a bundle id of its own, in a world
 of its own with split_view.py's harness, started hidden; the copy, its
 WebKit folders and the world are removed afterwards.
 
@@ -39,7 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import split_view as sv  # noqa: E402
 
 sv.use("ext-unmasked")
-BUNDLE = "com.officecommun.search.extunmasked"
+BUNDLE = "io.github.romeet9.kern.extunmasked"
 LSREGISTER = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 work = Path(tempfile.mkdtemp(prefix="search-extunmasked-"))
 
@@ -101,9 +101,9 @@ COLOR = "getComputedStyle(document.getElementById('styled')).color"
 
 
 def probe_copy():
-    """build/Search.app under a bundle id of its own, signed ad hoc."""
-    app = work / "Search.app"
-    shutil.copytree(Path(sv.ROOT, "build", "Search.app"), app, symlinks=True)
+    """build/Kern.app under a bundle id of its own, signed ad hoc."""
+    app = work / "Kern.app"
+    shutil.copytree(Path(sv.ROOT, "build", "Kern.app"), app, symlinks=True)
     subprocess.run(["/usr/libexec/PlistBuddy", "-c", f"Set :CFBundleIdentifier {BUNDLE}", str(app / "Contents/Info.plist")], check=True)
     (app / "Contents/embedded.provisionprofile").unlink(missing_ok=True)
     subprocess.run(["codesign", "-f", "-s", "-", "--entitlements", str(Path(sv.ROOT, "Search.entitlements")), "--deep", str(app)],
@@ -182,7 +182,7 @@ def main():
         site.shutdown()
         for kind in ("WebKit", "Caches", "HTTPStorages"):
             shutil.rmtree(Path.home() / "Library" / kind / BUNDLE, ignore_errors=True)
-        subprocess.run([LSREGISTER, "-u", str(work / "Search.app")], capture_output=True)
+        subprocess.run([LSREGISTER, "-u", str(work / "Kern.app")], capture_output=True)
         shutil.rmtree(work, ignore_errors=True)
     return t
 

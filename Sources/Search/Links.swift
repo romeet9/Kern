@@ -50,7 +50,7 @@ final class Links: NSObject, NSApplicationDelegate {
         askingToQuit = true
         defer { askingToQuit = false }
         let alert = NSAlert()
-        alert.messageText = "Quit Search?"
+        alert.messageText = "Quit Kern?"
         if activeDownloads == 1 {
             alert.informativeText = "A download is still in progress. Quitting now will stop it."
         } else if activeDownloads > 1 {
@@ -705,39 +705,39 @@ final class Links: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// ⌘⇧F, the Help menu, and the About page all come here: a draft, in
-    /// Mail, that already knows what build this is. The person still reads
-    /// it and presses send themselves — nothing here sends anything.
-    static func writeFeedback() {
-        var text = URLComponents()
-        text.scheme = "mailto"
-        text.path = "hello@searchbrowser.app"
-        text.queryItems = [
-            URLQueryItem(name: "subject", value: "Search feedback — \(Updater.version) (\(Updater.build))"),
-            URLQueryItem(name: "body", value: "\n\n—\nSearch \(Updater.version), build \(Updater.build), macOS \(ProcessInfo.processInfo.operatingSystemVersionString)"),
-        ]
-        guard let url = text.url else { return }
-        // With a webmail chosen, its compose page, in a tab of the window in
-        // front: no round trip through macOS, which may not send email
-        // links here at all.
-        let compose = MainActor.assumeIsolated { Mail.compose(for: url) }
-        if let compose {
-            MainActor.assumeIsolated {
-                if Store.testing { Mail.seen.append("feedback: " + compose.absoluteString) }
-                land(compose)
-                comeForward()
-            }
-            return
-        }
-        // A test run opens no other app (Tests/webmail.py).
-        if Store.testing { MainActor.assumeIsolated { Mail.seen.append("feedback: system") }; return }
-        NSWorkspace.shared.open(url)
+    /// Kern's page on GitHub, for Help › Kern on GitHub and the About window.
+    static let website = URL(string: "https://github.com/romeet9/Kern")!
+
+    /// Where new versions are, until Kern has an update feed (Updater.hasFeed).
+    static var releases: URL { website.appendingPathComponent("releases") }
+
+    @MainActor
+    static func openReleases() {
+        // A test run opens no real site.
+        if Store.testing { return }
+        land(releases)
+        comeForward()
     }
 
-    /// Search's own site, for Help › Search Website and the About window:
-    /// with more people searching for "Search", a web search no longer
-    /// brings it up first.
-    static let website = URL(string: "https://searchbrowser.app")!
+    /// ⌘⇧F, the Help menu, and the About page all come here: a new issue on
+    /// GitHub, in a tab, that already knows what build this is. The person
+    /// still reads it and submits it themselves: nothing here sends anything.
+    static var feedback: URL {
+        var page = URLComponents(url: website.appendingPathComponent("issues/new"), resolvingAgainstBaseURL: false)!
+        page.queryItems = [
+            URLQueryItem(name: "body", value: "\n\n—\nKern \(Updater.version), build \(Updater.build), macOS \(ProcessInfo.processInfo.operatingSystemVersionString)"),
+        ]
+        return page.url ?? website
+    }
+
+    static func writeFeedback() {
+        MainActor.assumeIsolated {
+            // A test run opens no real site (Tests/webmail.py).
+            if Store.testing { Mail.seen.append("feedback: " + feedback.absoluteString); return }
+            land(feedback)
+            comeForward()
+        }
+    }
 
     /// The site in a tab of the window in front, as a link from another app.
     @MainActor

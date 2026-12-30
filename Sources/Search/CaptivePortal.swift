@@ -46,7 +46,7 @@ final class CaptivePortal: ObservableObject {
     nonisolated private static let expectedBody = "success"
     nonisolated private static let secureProbe = URL(string: "https://8.8.8.8/")!
 
-    private static let log = Logger(subsystem: "Search", category: "CaptivePortal")
+    private static let log = Logger(subsystem: "Kern", category: "CaptivePortal")
 
     // MARK: State
 
@@ -310,7 +310,7 @@ final class CaptivePortal: ObservableObject {
 
         let watcher = LegWatcher(tracksRedirects: expected != nil)
         var request = URLRequest(url: url)
-        request.setValue("Search/captive-probe", forHTTPHeaderField: "User-Agent")
+        request.setValue("Kern/captive-probe", forHTTPHeaderField: "User-Agent")
         do {
             let (data, response) = try await session.data(for: request, delegate: watcher)
             if let redirect = watcher.redirect { return .redirected(redirect) }

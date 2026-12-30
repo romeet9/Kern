@@ -8,7 +8,7 @@ The list under the box stopped at the first five of Search's own accounts
 (and five of the Passwords app's, and five codes), so a sixth kept for the
 site could never be picked, though the list has scrolled since #1215. Seven
 made-up accounts are kept for a local sign-in page, under this test world's
-own label ("Search (sec-many-<checkout>)"), and all seven must be offered.
+own label ("Kern (sec-many-<checkout>)"), and all seven must be offered.
 Only that label's items are added, and every one is removed at the end.
 """
 import subprocess
@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import split_view as sv  # noqa: E402
 
 sv.use("sec-many")
-LABEL = f"Search ({sv.W})"  # Vault's label in this world
+LABEL = f"Kern ({sv.W})"  # Vault's label in this world
 PORT = 8798
 USERS = [f"user{n}@example.org" for n in range(1, 8)]
 

@@ -4,11 +4,10 @@ import AppKit
 // corner and centred in the strip's height — without the toolbar.
 //
 // An empty toolbar is the public way to move them, and it was how this window
-// did it. On macOS 26 a toolbar also rounds the window's corners almost twice
-// as much: 31.5 points against 17.5 for a window without one, measured, and
-// 17.5 is what Claude's window and the Finder have. So the window has no
-// toolbar, and the three buttons are put where one would have put them, by
-// hand — which is how Claude's own window does it. AppKit lays its title bar
+// did it. On macOS 26 it also brought a title bar of its own height with it. So
+// the window has no toolbar, and the three buttons are put where one would
+// have put them, by hand; the rounder corners a toolbar gives, as Safari's
+// window has, are asked for on their own (WindowCorners). AppKit lays its title bar
 // out again whenever it sees fit (a resize, full screen, the window becoming
 // key), so every time it does, the buttons are put back.
 
@@ -161,7 +160,7 @@ final class Lights: NSObject {
     /// stacked, as tall as they need, and as much again as the floating
     /// card carries them down (`drop`).
     private func band(_ window: NSWindow) -> CGFloat {
-        vertical(window) ? Metrics.iconLights + drop(window) : Metrics.strip
+        (vertical(window) ? Metrics.iconLights : Metrics.strip) + drop(window)
     }
 
     /// Where one button goes: along the row, or down the column, the
@@ -170,10 +169,10 @@ final class Lights: NSObject {
         let size = button.frame.size
         if vertical(window) {
             return NSPoint(x: centreX(window) - size.width / 2,
-                           y: bar.bounds.height - (Lights.stackTop + CGFloat(index) * spacing) - size.height / 2)
+                           y: bar.bounds.height - (Lights.stackTop + drop(window) + CGFloat(index) * spacing) - size.height / 2)
         }
         return NSPoint(x: centreX(window) - size.width / 2 + CGFloat(index) * spacing,
-                       y: bar.bounds.height - Lights.centre.y - size.height / 2)
+                       y: bar.bounds.height - Lights.centre.y - drop(window) - size.height / 2)
     }
 
     /// The close button's centre from the top, with the three stacked.

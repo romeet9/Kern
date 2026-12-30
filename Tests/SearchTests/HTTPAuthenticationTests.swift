@@ -89,12 +89,12 @@ final class HTTPAuthenticationTests: XCTestCase {
         var legacyRows: CFTypeRef?
         XCTAssertEqual(SecItemCopyMatching([
             kSecClass as String: kSecClassInternetPassword,
-            kSecAttrLabel as String: Store.world.map { "Search (\($0))" } ?? "Search",
+            kSecAttrLabel as String: Store.world.map { "Kern (\($0))" } ?? "Kern",
             kSecAttrServer as String: key.host,
             kSecReturnAttributes as String: true,
             kSecMatchLimit as String: kSecMatchLimitAll,
         ] as CFDictionary, &legacyRows), errSecSuccess)
-        XCTAssertEqual((legacyRows as? [[String: Any]])?.count, 1, "Older Search builds must not offer HTTP passwords as form passwords")
+        XCTAssertEqual((legacyRows as? [[String: Any]])?.count, 1, "Older Kern builds must not offer HTTP passwords as form passwords")
         let form = try XCTUnwrap(entries.first { $0.http == nil })
         let http = try XCTUnwrap(entries.first { $0.http == key })
         XCTAssertEqual(Vault.secret(of: form), "form-fixture")
@@ -131,7 +131,7 @@ final class HTTPAuthenticationTests: XCTestCase {
             kSecClass as String: kSecClassInternetPassword,
             kSecAttrServer as String: key.host,
             kSecAttrAccount as String: "legacy",
-            kSecAttrLabel as String: Store.world.map { "Search (\($0))" } ?? "Search",
+            kSecAttrLabel as String: Store.world.map { "Kern (\($0))" } ?? "Kern",
         ]
         defer {
             SecItemDelete(identity as CFDictionary)

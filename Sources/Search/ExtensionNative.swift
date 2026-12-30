@@ -19,9 +19,9 @@ import WebKit
 enum ExtensionNative {
     /// Why an app's connection ended (#1122: iCloud Passwords' helper went
     /// after a couple of minutes): the host's name and how, never a message.
-    /// `log show --predicate 'subsystem == "com.officecommun.search" AND
+    /// `log show --predicate 'subsystem == "io.github.romeet9.kern" AND
     /// category == "ExtensionNative"' --info --last 1h`
-    static let log = Logger(subsystem: "com.officecommun.search", category: "ExtensionNative")
+    static let log = Logger(subsystem: "io.github.romeet9.kern", category: "ExtensionNative")
 
     /// "0.21 s": how long after its host started a connection ended. The
     /// moment matters (a port gone a fifth of a second in is the extension's
@@ -397,7 +397,7 @@ final class HostPipe: @unchecked Sendable {
 
     func start() throws {
         guard input.made, output.made else {
-            throw ExtensionNative.Refused(why: "Native host could not start: Search has no file descriptors left.")
+            throw ExtensionNative.Refused(why: "Native host could not start: Kern has no file descriptors left.")
         }
         // Read with a source of our own rather than a FileHandle's
         // readabilityHandler: cancelling it closes our end once no read is

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """⌘S without a flash of empty page, in a hidden probe.
 
+With Resize the page as it slides off (on, see fold_follows.py).
 Build first (`./build.sh`), then `python3 Tests/fold_flash.py`. It uses the
 split suite's harness: started hidden in a world of its own, no window shown,
 moved or resized, everything removed afterwards.
@@ -65,12 +66,12 @@ def twice(label):
 
 
 try:
-    sv.setup(sidebar=True); sv.launch()
+    sv.setup(sidebar=True, **{"sidebar.liveReflow": False}); sv.launch()
     sv.page("flash")
     check("card")
     twice("card")
     sv.quit()
-    sv.setup(**{"sidebar": True, "layout.cards": False}); sv.launch()
+    sv.setup(**{"sidebar": True, "layout.cards": False, "sidebar.liveReflow": False}); sv.launch()
     sv.page("flash")
     check("edge to edge")
     twice("edge to edge")

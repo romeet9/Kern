@@ -25,7 +25,7 @@ import split_view as sv  # noqa: E402
 
 sv.use("extension-taken-back")
 if len(sys.argv) > 1: sv.APP = sys.argv[1]
-BUNDLE = "com.officecommun.search.takenback." + secrets.token_hex(3)
+BUNDLE = "io.github.romeet9.kern.takenback." + secrets.token_hex(3)
 work = Path(tempfile.mkdtemp(prefix="search-taken-back-"))
 SITE = f"http://127.0.0.1:{sv.srv.server_port}"
 
@@ -59,7 +59,7 @@ def to(file): return ["updateContentScripts", [{"id": "a", "js": [file]}]]
 
 
 def probe_copy():
-    app = work / "Search.app"
+    app = work / "Kern.app"
     shutil.copytree(sv.APP, app, symlinks=True)
     subprocess.run(["/usr/libexec/PlistBuddy", "-c", f"Set :CFBundleIdentifier {BUNDLE}", str(app / "Contents/Info.plist")], check=True)
     (app / "Contents/embedded.provisionprofile").unlink(missing_ok=True)

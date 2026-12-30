@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import split_view as sv  # noqa: E402
 
 sv.use("accounts-escape")
-LABEL = f"Search ({sv.W})"  # Vault's label in this world
+LABEL = f"Kern ({sv.W})"  # Vault's label in this world
 PORT = 8867
 USER = "ana@example.org"
 ESC, DOWN = (53, "\u001b"), (125, "\uf701")

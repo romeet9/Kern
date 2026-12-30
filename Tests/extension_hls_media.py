@@ -3,7 +3,7 @@
 
 Build first (`./build.sh`), then `python3 Tests/extension_hls_media.py`
 (needs ffmpeg for the silent fixture). Same harness as extension_ubol.py: a
-copy of build/Search.app under a bundle id of its own, in a world of its own,
+copy of build/Kern.app under a bundle id of its own, in a world of its own,
 started hidden; the copy, its WebKit folders and the world are removed
 afterwards. Nothing is audible: the fixture is silence and the element muted.
 
@@ -34,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import split_view as sv  # noqa: E402
 
 sv.use("sec-hls-media")
-BUNDLE = "com.officecommun.search.hlsmedia"
+BUNDLE = "io.github.romeet9.kern.hlsmedia"
 work = Path(tempfile.mkdtemp(prefix="search-hls-media-"))
 PORT = sv.srv.server_port
 BASE = f"http://127.0.0.1:{PORT}"
@@ -139,8 +139,8 @@ def play(within=12):
 def main():
     t = sv.T()
     fixture()
-    sv.APP = str(work / "Search.app")
-    shutil.copytree(Path(sv.ROOT, "build", "Search.app"), sv.APP, symlinks=True)
+    sv.APP = str(work / "Kern.app")
+    shutil.copytree(Path(sv.ROOT, "build", "Kern.app"), sv.APP, symlinks=True)
     subprocess.run(["/usr/libexec/PlistBuddy", "-c", f"Set :CFBundleIdentifier {BUNDLE}", sv.APP + "/Contents/Info.plist"], check=True)
     Path(sv.APP, "Contents/embedded.provisionprofile").unlink(missing_ok=True)
     subprocess.run(["codesign", "-f", "-s", "-", "--entitlements", str(Path(sv.ROOT, "Search.entitlements")), "--deep", sv.APP],

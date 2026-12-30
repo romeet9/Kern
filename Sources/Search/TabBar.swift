@@ -19,7 +19,7 @@ struct TabBar: View {
     @State private var lens = LensMotion()
     /// The height the tabs and the bar's buttons take, centred in the bar:
     /// above and below it the bar is title bar (see DragStrip.band).
-    static let band: CGFloat = 30
+    static let band: CGFloat = 34
     /// The neighbouring spaces' own grey, apart from this one's.
     @Namespace private var above
     @Namespace private var below
@@ -35,14 +35,16 @@ struct TabBar: View {
         carrying ? Metrics.tabGap + min(4, 24 / CGFloat(max(1, browser.tabs.count + browser.tabGroups.count))) : Metrics.tabGap
     }
     /// The plus only comes out when the pointer is in the row.
-    @State private var nearby = false
     @State private var plussed = false
     /// What stands before the tabs besides the space's dot: the helm when
     /// it leads, the profile's badge once there are several profiles, and
     /// the address when it is in sight. The badge was left out, and the row
     /// was laid out 28 points wider than the window gave it.
+    /// The buttons and the address in glass: not in the shorter tab bar,
+    /// which hasn't the height for it.
+    private var glassy: Bool { !browser.prefs.compactStrip }
     private var leading: CGFloat {
-        (browser.prefs.navigationLeft && browser.prefs.helmDoors > 0 ? Metrics.helm(browser.prefs) - 8 + Metrics.tabGap : 0)
+        (browser.prefs.navigationLeft && browser.prefs.helmDoors > 0 ? MacLook.helm(browser.prefs) + MacLook.gap : 0)
             + (browser.prefs.showsProfileDoor ? ProfileBadge.width + Metrics.tabGap : 0)
             + (browser.prefs.addressLine ? browser.prefs.addressWidth.width + AddressLine.after + Metrics.tabGap : 0)
     }
@@ -79,7 +81,7 @@ struct TabBar: View {
                 // theirs, only as tall as they are: above and below them is
                 // title bar too.
                 DragStrip(reserved: lights + dot + leading + (making ? min(540, row.room) : row.run) + Metrics.tabGap + Metrics.plusWidth, trailing: doors + 12,
-                          band: making ? nil : TabBar.band, onDoubleClick: { browser.newTabByHand() },
+                          band: making ? nil : max(TabBar.band, glassy ? MacLook.control : 0), onDoubleClick: { browser.newTabByHand() },
                           menu: { [weak b = browser] in b.map { ColumnMenu.make(for: $0, strip: true) } })
                 // And the corner the lights sit in, which is title bar too —
                 // with the stretch past the plus a full row still keeps
@@ -92,7 +94,11 @@ struct TabBar: View {
 
                 HStack(spacing: Metrics.tabGap) {
                     // Back, forward and reload by the lights, when asked.
-                    if browser.prefs.navigationLeft, browser.prefs.helmDoors > 0 { Helm(browser: browser) }
+                    if browser.prefs.navigationLeft, browser.prefs.helmDoors > 0 {
+                        Helm(browser: browser)
+                            .environment(\.glassRow, glassy)
+                            .padding(.trailing, MacLook.gap - Metrics.tabGap)
+                    }
                     // The space on screen, first, when there are spaces.
                     // Above the tabs, for the name it shows over them a moment
                     // after a switch.
@@ -100,7 +106,8 @@ struct TabBar: View {
                     if browser.prefs.showsProfileDoor { ProfileBadge(browser: browser) }
                     // The page's address, when it is to be in sight: before the tabs.
                     if browser.prefs.addressLine {
-                        AddressLine(browser: browser, cardAtEnd: true)
+                        AddressLine(browser: browser, height: glassy ? MacLook.control : 28, cardAtEnd: true)
+                            .environment(\.glassRow, glassy)
                             .frame(width: browser.prefs.addressWidth.width)
                             .padding(.trailing, AddressLine.after)
                             .zIndex(2)
@@ -286,11 +293,11 @@ struct TabBar: View {
                     // run has scrolled. Out of sight until the pointer is up here.
                     Button { browser.launch() } label: {
                         Image(systemName: "plus")
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(Palette.muted)
+                            .font(.system(size: 13, weight: .regular))
+                            .foregroundStyle(Palette.ink)
                             .frame(width: 15, height: 15)
                             .padding(.horizontal, 7)
-                            .padding(.vertical, 6)
+                            .padding(.vertical, 8)
                             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                             .background(
                                 RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -300,10 +307,6 @@ struct TabBar: View {
                     .buttonStyle(.plain)
                     .shortcutHelp("New Tab", "file.newTab")
                     .onHover { plussed = $0 }
-                    .opacity(nearby ? 1 : 0)
-                    .scaleEffect(nearby ? 1 : 0.7, anchor: .leading)
-                    .allowsHitTesting(nearby)
-                    .animation(Motion.settle, value: nearby)
 
                     Spacer(minLength: 0)
 
@@ -317,14 +320,17 @@ struct TabBar: View {
                         UpdateNoticePill(prefs: browser.prefs)
                         // Only while a download is running, and a moment after.
                         FetchDoor(browser: browser, gauge: browser.gauge)
-                        ExtensionSlot(browser: browser, puzzle: !browser.prefs.hidesExtensionsDoor)
                         if !browser.prefs.navigationLeft, browser.prefs.helmDoors > 0 {
                             Helm(browser: browser).padding(.trailing, 8)
                         }
                         if !browser.prefs.hidesBookmarksDoor {
                             BookmarkDoor(browser: browser, arrowEdge: .bottom)
                         }
+                        SettingsDoor(browser: browser)
                         SpaceButtons(browser: browser)
+                        ExtensionSlot(browser: browser, puzzle: !browser.prefs.hidesExtensionsDoor)
+                            .environment(\.glassRow, glassy)
+                            .padding(.leading, 6)
                     }
                     .background {
                         GeometryReader { box in
@@ -354,7 +360,6 @@ struct TabBar: View {
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .frame(height: Metrics.strip)
-        .onHover { nearby = $0 }
         .onAppear { SpaceSwipe.shared.start(for: browser) }
         // A link dragged onto the row opens there.
         .onDrop(of: [.url, .text], isTargeted: $landing) { providers in
@@ -893,33 +898,23 @@ struct Helm: View {
     /// together at its start, they left the rest of it empty. A row's only:
     /// one above the other, it only widens each door.
     var spread = false
+    /// In glass, between the capsule and reload.
+    var gap: CGFloat = MacLook.gap
 
     var body: some View {
         if let tab = tab ?? browser.active {
-            Wheel(browser: browser, tab: tab, nav: tab.nav, vertical: vertical, spread: spread)
+            Wheel(browser: browser, tab: tab, nav: tab.nav, vertical: vertical, spread: spread, gap: gap)
         } else {
             // Nowhere to go and nothing to reload: the doors stay in place,
             // greyed, so the row doesn't shift when a tab arrives.
-            Helm.stack(vertical, spread: spread) {
-                if !browser.prefs.hidesBack { Door(icon: "chevron.left") {} }
-                if !browser.prefs.hidesForward { Door(icon: "chevron.right") {} }
+            HelmStack(vertical: vertical, spread: spread, gap: gap, paired: !browser.prefs.hidesBack || !browser.prefs.hidesForward) {
+                if !browser.prefs.hidesBack { Door(icon: "chevron.left", glassWidth: MacLook.half) {} }
+                if !browser.prefs.hidesForward { Door(icon: "chevron.right", glassWidth: MacLook.half) {} }
+            } last: {
                 if !browser.prefs.hidesReload { Door(icon: "arrow.clockwise") {} }
             }
             .opacity(Helm.dimmed)
             .allowsHitTesting(false)
-        }
-    }
-
-    static func stack<Content: View>(_ vertical: Bool, spread: Bool = false, @ViewBuilder _ content: () -> Content) -> some View {
-        let layout = vertical ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
-        return layout {
-            // The group's frame goes to each door in it, after its overlay,
-            // menu and dimming: the stack shares the row out between them,
-            // and each door's box, hover and click stay its own 26 points.
-            // Not spread, the frame asks nothing and each door is as wide
-            // as itself. One frame either way, so a door spreading out is
-            // the same door, its hover and open menu kept, and it can glide.
-            Group { content() }.frame(maxWidth: spread ? .infinity : nil)
         }
     }
 
@@ -929,14 +924,15 @@ struct Helm: View {
         @ObservedObject var nav: Navigation
         var vertical = false
         var spread = false
+        var gap: CGFloat = MacLook.gap
 
         var body: some View {
             let back = !tab.isBlank && nav.canGoBack
             let forward = !tab.isBlank && nav.canGoForward
-            Helm.stack(vertical, spread: spread) {
+            HelmStack(vertical: vertical, spread: spread, gap: gap, paired: !browser.prefs.hidesBack || !browser.prefs.hidesForward) {
                 // Each can be hidden in Settings › Appearance (idea 815).
                 if !browser.prefs.hidesBack {
-                    Door(icon: "chevron.left", help: "Back", shortcut: "tabs.back", held: { Rewind.menu(tab, back: true, in: browser) }) {
+                    Door(icon: "chevron.left", help: "Back", shortcut: "tabs.back", held: { Rewind.menu(tab, back: true, in: browser) }, glassWidth: MacLook.half) {
                         front()
                         browser.backClick(from: tab)
                     }
@@ -952,7 +948,7 @@ struct Helm: View {
                     .opacity(back ? 1 : Helm.dimmed)
                 }
                 if !browser.prefs.hidesForward {
-                    Door(icon: "chevron.right", help: "Forward", shortcut: "tabs.forward", held: { Rewind.menu(tab, back: false, in: browser) }) {
+                    Door(icon: "chevron.right", help: "Forward", shortcut: "tabs.forward", held: { Rewind.menu(tab, back: false, in: browser) }, glassWidth: MacLook.half) {
                         front()
                         browser.forwardClick(from: tab)
                     }
@@ -967,6 +963,7 @@ struct Helm: View {
                     .disabled(!forward)
                     .opacity(forward ? 1 : Helm.dimmed)
                 }
+            } last: {
                 // Reload, or stop while it is still coming.
                 if !browser.prefs.hidesReload {
                     let enabled = nav.loading ? tab.isWeb : browser.reloadTargets().contains(where: \.isWeb)
@@ -1007,6 +1004,36 @@ struct Helm: View {
         /// which act on the page in front, act on this one.
         private func front() {
             if browser.activeID != tab.id { browser.focusPane(tab) }
+        }
+    }
+}
+
+/// Back and forward, then reload. In glass the two share a capsule and
+/// reload is a circle beside it; otherwise three doors in a line.
+private struct HelmStack<Pair: View, Last: View>: View {
+    let vertical: Bool
+    let spread: Bool
+    let gap: CGFloat
+    /// Whether back or forward is there, for their capsule.
+    let paired: Bool
+    @ViewBuilder let pair: () -> Pair
+    @ViewBuilder let last: () -> Last
+    @Environment(\.glassRow) private var glass
+
+    var body: some View {
+        if glass, !vertical {
+            HStack(spacing: gap) {
+                if paired { HStack(spacing: 0) { pair() }.modifier(GlassShape(shape: Capsule())) }
+                HStack(spacing: 0) { last() }.modifier(GlassShape(shape: Capsule()))
+            }
+        } else {
+            let layout = vertical ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+            layout {
+                // The group's frame goes to each door in it, after its overlay,
+                // menu and dimming: the stack shares the row out between them,
+                // and each door's box, hover and click stay its own 26 points.
+                Group { pair(); last() }.frame(maxWidth: spread ? .infinity : nil)
+            }
         }
     }
 }
@@ -1323,7 +1350,7 @@ private struct TabPill: View, Equatable {
                 .unreadBadge(prefs.showsPinCounts && !lettering && shortcutNumbers[tab.id] == nil ? tab.unread : nil, icon: 16,
                              ring: live ? greys.pinLive : selected ? greys.wash : hovering ? greys.tileHover : greys.tile)
                 .padding(.horizontal, 7)
-                .padding(.vertical, 6)
+                .padding(.vertical, 8)
                 .frame(width: span)
             } else {
                 loose
@@ -1331,6 +1358,11 @@ private struct TabPill: View, Equatable {
         }
         // The live ground's glide from pill to pill, on the ground alone
         // (see the strip's body).
+        .background {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(ClaudeMark.colour.opacity(tab.claude == .working ? 0.18 : 0))
+                .animation(Motion.quick, value: tab.claude)
+        }
         .background { ground.animation(Motion.quick, value: rowCarrying).animation(Motion.glide, value: live) }
         .overlay {
             if selected {
@@ -1450,7 +1482,7 @@ private struct TabPill: View, Equatable {
                         .frame(width: 22, height: 22)
                 }
             }
-            .padding(.vertical, 6)
+            .padding(.vertical, 8)
             .frame(width: span)
             // Room for both: the mark stays in the middle and the cross is
             // at the right, where a titled tab's is, so a click in the
@@ -1555,6 +1587,8 @@ private struct TabPill: View, Equatable {
                         .transition(.opacity)
                 } else if nav.loading {
                     Ring().transition(.opacity)
+                } else if let claude = tab.claude {
+                    ClaudeTabMark(state: claude).transition(.opacity)
                 }
             }
             .frame(width: editing ? 0 : Metrics.tabCloseSlot, height: 15)
@@ -1577,7 +1611,7 @@ private struct TabPill: View, Equatable {
         }
         .padding(.leading, Metrics.tabLead)
         .padding(.trailing, editing ? Metrics.tabLead : Metrics.tabTrail)
-        .padding(.vertical, 6)
+        .padding(.vertical, 8)
         .frame(width: span, alignment: .leading)
         .animation(Motion.quick, value: tab.blockedPopups.isEmpty)
         .animation(Motion.quick, value: tab.translation == nil)
@@ -1629,14 +1663,18 @@ private struct TabPill: View, Equatable {
             // tab just passed lies half under the one carried, its title at
             // its left under it too, and the half left showing was nothing,
             // so it seemed gone until the hand moved on (#898).
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(greys.tile)
+            if pinned, !greys.bold {
+                PinPane(corner: 9, hovering: false)
+            } else {
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(greys.tile)
+            }
         }
     }
 
     private var colour: Color {
         if live || prefs.highContrastText { return Palette.ink }
-        return hovering ? Palette.ink.opacity(0.7) : greys.muted
+        return greys.bold ? greys.muted : Palette.ink.opacity(hovering ? 1 : 0.88)
     }
 }
 

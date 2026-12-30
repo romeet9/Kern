@@ -22,6 +22,6 @@ final class ChromeThemeTests: XCTestCase {
         XCTAssertFalse(Crx.isTheme(root.appendingPathComponent("missing")))
         let said = try XCTUnwrap(Crx.Refused.theme.errorDescription)
         XCTAssertTrue(said.contains("themes aren't supported"))
-        XCTAssertTrue(said.contains("Settings › Themes"))
+        XCTAssertTrue(said.contains("Settings › Appearance"))
     }
 }

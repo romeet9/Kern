@@ -647,8 +647,17 @@ final class StageView: NSView {
         fitInspector(view)
     }
 
+    /// Another page on the stage, as on a switch of tabs, which doesn't
+    /// always lay the stage out: the hole cut in the glass for the one
+    /// before stayed under a page that is clear, and what is behind the
+    /// window showed through it unblurred.
+    private func glassMoved(_ subview: NSView) {
+        if subview is WKWebView, GlassPanes.hasPanes(in: window) { GlassPanes.unsettle(window) }
+    }
+
     override func didAddSubview(_ subview: NSView) {
         super.didAddSubview(subview)
+        glassMoved(subview)
         guard Self.isInspector(subview) else { return }
         subview.postsFrameChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(inspectorMoved(_:)),
@@ -965,6 +974,7 @@ final class StageView: NSView {
     /// WebKit's placeholder gone: the page that came home is put away.
     override func willRemoveSubview(_ subview: NSView) {
         super.willRemoveSubview(subview)
+        if window != nil { glassMoved(subview) }
         if Self.isInspector(subview) {
             NotificationCenter.default.removeObserver(self, name: NSView.frameDidChangeNotification, object: subview)
         }

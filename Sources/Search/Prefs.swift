@@ -29,24 +29,6 @@ enum Glyph: String, CaseIterable, Identifiable {
     }
 }
 
-/// How Spotify's row at the foot of the sidebar is drawn: one thin line as
-/// the tab rows are, or taller with the album cover and the song and artist
-/// on two lines (Spotify.swift).
-enum SpotifyRowStyle: String, CaseIterable, Identifiable {
-    case thin, artwork
-
-    nonisolated static let key = "sidebar.spotify.style"
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .thin: return "Thin"
-        case .artwork: return "Album art"
-        }
-    }
-}
-
 /// Peek uses modified left clicks, leaving plain clicks and Control-click alone.
 enum PeekClick: String, CaseIterable {
     case shift, optionShift, optionCommand
@@ -425,7 +407,7 @@ final class Preferences: ObservableObject {
             if agents != oldValue { AgentTrust.shared.forgetAll() }
         }
     }
-    static let agentsMark = SwitchMark(service: "com.officecommun.search.agents")
+    static let agentsMark = SwitchMark(service: "io.github.romeet9.kern.agents")
     /// Found on at launch without the mark, and put back to off.
     private(set) var agentsRefused = false
     /// A script may set a tab's address (Scripting.swift, #2668): an
@@ -438,7 +420,7 @@ final class Preferences: ObservableObject {
             scriptsSetAddress ? Preferences.scriptsSetAddressMark.grant() : Preferences.scriptsSetAddressMark.revoke()
         }
     }
-    static let scriptsSetAddressMark = SwitchMark(service: "com.officecommun.search.scripting.setURL")
+    static let scriptsSetAddressMark = SwitchMark(service: "io.github.romeet9.kern.scripting.setURL")
     /// Light, dark, or the Mac's own.
     @Published var look: Look {
         didSet {
@@ -497,8 +479,9 @@ final class Preferences: ObservableObject {
     }
     /// The page reflows on every frame as the column slides, as a window
     /// resize does, rather than keeping its old size and taking the new room
-    /// once the slide is over (see ContentView.roomed). Off unless asked
-    /// for: a heavy page may drop frames while it reflows live.
+    /// once the slide is over (see ContentView.roomed). On unless turned
+    /// off: only the page's width changes, and what it centres stays centred
+    /// all the way. Off, for a Mac or a page too slow to keep up.
     @Published var liveReflow: Bool {
         didSet { store.set(liveReflow, forKey: Preferences.liveReflowKey) }
     }
@@ -507,6 +490,16 @@ final class Preferences: ObservableObject {
     /// the default hard to read (#570). Off unless asked for.
     @Published var roomyTabs: Bool {
         didSet { store.set(roomyTabs, forKey: "sidebar.roomy") }
+    }
+    /// The page's own colours glowing from behind its card (Ambient.swift).
+    /// On unless turned off.
+    @Published var ambientLight: Bool {
+        didSet { store.set(ambientLight, forKey: "layout.ambient") }
+    }
+    /// A tab in the column on two lines: its title, and its site under it.
+    /// On unless turned off.
+    @Published var twoLineTabs: Bool {
+        didSet { store.set(twoLineTabs, forKey: "sidebar.twoLines") }
     }
     @Published var showsGroupColourBelowTabs: Bool {
         didSet { store.set(showsGroupColourBelowTabs, forKey: "tabs.groupColourBelow") }
@@ -533,6 +526,12 @@ final class Preferences: ObservableObject {
     /// Off unless asked for.
     @Published var doorsUp: Bool {
         didSet { store.set(doorsUp, forKey: "sidebar.doorsUp") }
+    }
+    /// Bookmarks, extensions, downloads and Settings in one menu behind
+    /// three dots, the foot left to the space, its colour and Claude
+    /// (BarMenu.swift). On unless turned off: every button on its own.
+    @Published var barMenu: Bool {
+        didSet { store.set(barMenu, forKey: "sidebar.barMenu") }
     }
     /// Back, forward and reload, gone down to their own row under the
     /// lights in a narrow column, or keeping the lights' row in full screen
@@ -708,9 +707,6 @@ final class Preferences: ObservableObject {
     /// The column's width as the page beside it is laid out: the icons'
     /// while they are opened over the page (iconsOpened).
     var laidColumnWidth: CGFloat { iconsOpened ? Metrics.iconColumn : columnWidth }
-    @Published var expandPlayers: Bool {
-        didSet { store.set(expandPlayers, forKey: "sidebar.expandPlayers") }
-    }
     /// A tab playing sound out of sight shows at the foot of the sidebar,
     /// with its pause (see Player.swift). On unless turned off.
     @Published var showsPlayer: Bool {
@@ -725,16 +721,14 @@ final class Preferences: ObservableObject {
             SpotifyPlayer.shared.setEnabled(showsSpotifyPlayer)
         }
     }
-    /// Thin, or taller with the album cover and two lines (Spotify.swift).
-    /// Thin unless chosen.
-    @Published var spotifyRowStyle: SpotifyRowStyle {
-        didSet { store.set(spotifyRowStyle.rawValue, forKey: SpotifyRowStyle.key) }
-    }
     /// One tab's line in the column, and the size its title is set in.
-    var sideRow: CGFloat { iconColumn ? Metrics.iconTile : roomyTabs ? 36 : 28 }
-    var sideTitle: CGFloat { roomyTabs ? 14 : 12.5 }
+    var sideRow: CGFloat { iconColumn ? Metrics.iconTile : twoLineTabs ? MacLook.tab : sideLine }
+    /// A row of the column with one line whatever the tabs have: New Tab, a
+    /// folder's name, what plays, a bookmark.
+    var sideLine: CGFloat { iconColumn ? Metrics.iconTile : twoLineTabs ? MacLook.line : roomyTabs ? 38 : 32 }
+    var sideTitle: CGFloat { twoLineTabs ? MacLook.tabTitle : roomyTabs ? 14 : 13 }
     /// A pinned square at its tallest in the column (SideBar.square).
-    var pinSquare: CGFloat { SideBar.square(roomy: roomyTabs, squares: roomySquares) }
+    var pinSquare: CGFloat { SideBar.square(roomy: roomyTabs && !twoLineTabs, squares: roomySquares) }
     /// How wide the column is. Pulled by its edge, and remembered.
     @Published var sideWidth: CGFloat {
         didSet { store.set(Double(sideWidth), forKey: "sidebar.width") }
@@ -868,6 +862,11 @@ final class Preferences: ObservableObject {
     /// (an extension's styles, say) the glass shows through the page.
     @Published var glassPages: Bool {
         didSet { store.set(glassPages, forKey: "window.glass.pages") }
+    }
+    /// Claude beside the page on the glass too, as the column is. On unless
+    /// turned off: then it stands on the column's own solid ground.
+    @Published var glassClaude: Bool {
+        didSet { store.set(glassClaude, forKey: "window.glass.claude") }
     }
     /// How much black lies on the glass, nought (none) to one, so text
     /// still reads over a bright desktop.
@@ -2461,7 +2460,7 @@ final class Preferences: ObservableObject {
         // writes a line that would make it look like one from before.
         SyncDefault.settle(store, ranBefore: SidebarDefault.ranBefore(in: Store.folder))
         Preferences.settleLittleLinks(in: store)
-        navigationLeft = store.bool(forKey: "toolbar.left")
+        navigationLeft = (store.object(forKey: "toolbar.left") as? Bool ?? true)
         compactStrip = store.bool(forKey: "tabs.compact")
         // Carried over from when there were four ways of holding the browser
         // and this was one of them.
@@ -2505,13 +2504,16 @@ final class Preferences: ObservableObject {
         sidePosition = store.string(forKey: "sidebar.position").flatMap(SidebarPosition.init) ?? .left
         sideHides = store.bool(forKey: "sidebar.hides")
         slidesColumn = store.bool(forKey: Motion.slidesKey)
-        liveReflow = store.bool(forKey: Preferences.liveReflowKey)
+        liveReflow = store.object(forKey: Preferences.liveReflowKey) as? Bool ?? true
         roomyTabs = store.bool(forKey: "sidebar.roomy")
+        ambientLight = store.object(forKey: "layout.ambient") as? Bool ?? true
+        twoLineTabs = store.object(forKey: "sidebar.twoLines") as? Bool ?? true
         showsGroupColourBelowTabs = store.bool(forKey: "tabs.groupColourBelow")
         roomySquares = store.object(forKey: "sidebar.roomy.squares") as? Bool ?? true
         pinCorner = store.string(forKey: Preferences.pinCornerKey).flatMap(PinCorner.init) ?? .rounded
         pinSize = store.string(forKey: Preferences.pinSizeKey).flatMap(PinSize.init) ?? .compact
         doorsUp = store.bool(forKey: "sidebar.doorsUp")
+        barMenu = store.object(forKey: "sidebar.barMenu") as? Bool ?? true
         evenHelm = store.bool(forKey: "sidebar.evenHelm")
         columnStill = store.bool(forKey: "sidebar.still")
         wheelZoom = store.bool(forKey: "wheel.zoom")
@@ -2532,9 +2534,7 @@ final class Preferences: ObservableObject {
         narrowed = store.bool(forKey: "sidebar.narrowed")
         // Built in, with no switch since 27 Nov 2026; a choice made before stands (see Retired).
         showsPlayer = Retired.on("sidebar.player", store)
-        expandPlayers = store.bool(forKey: "sidebar.expandPlayers")
         showsSpotifyPlayer = store.bool(forKey: SpotifyPlayer.settingKey)
-        spotifyRowStyle = store.string(forKey: SpotifyRowStyle.key).flatMap(SpotifyRowStyle.init) ?? .thin
         let width = store.object(forKey: "sidebar.width") as? Double ?? Double(Metrics.side)
         sideWidth = min(Metrics.sideMax, max(Metrics.sideMin, CGFloat(width)))
         cards = store.object(forKey: "layout.cards") as? Bool ?? true
@@ -2543,7 +2543,7 @@ final class Preferences: ObservableObject {
         lightsInFullScreen = store.bool(forKey: "window.lightsFullScreen")
         menuBarOverPage = store.bool(forKey: "window.menuBarOver")
         squareFolded = store.bool(forKey: "window.squareFolded")
-        addressLine = store.bool(forKey: "address.shown")
+        addressLine = (store.object(forKey: "address.shown") as? Bool ?? true)
         siteOnlyAddress = store.bool(forKey: "address.siteOnly")
         pageColourAddress = store.bool(forKey: "address.pageColour")
         paneToolbars = store.bool(forKey: "address.paneToolbars")
@@ -2555,9 +2555,10 @@ final class Preferences: ObservableObject {
         scrollbarsFade = fades
         Scrollbars.fade = fades
         addressWidth = store.string(forKey: "address.width").flatMap(AddressWidth.init) ?? .small
-        addressPlace = store.string(forKey: "address.place").flatMap(AddressPlace.init) ?? .side
+        addressPlace = store.string(forKey: "address.place").flatMap(AddressPlace.init) ?? .page
         glass = store.bool(forKey: "window.glass")
         glassPages = store.bool(forKey: "window.glass.pages")
+        glassClaude = store.object(forKey: "window.glass.claude") as? Bool ?? true
         glassDark = min(1, max(0, store.double(forKey: "window.glass.dark")))
         glassGrain = (store.object(forKey: "window.glass.grain") as? Double).map { min(1, max(0, $0)) } ?? 0.2
         glassClear = (store.object(forKey: "window.glass.clear") as? Double).map { min(1, max(0, $0)) } ?? 0.5
@@ -2648,7 +2649,9 @@ final class Preferences: ObservableObject {
         highContrastText = store.bool(forKey: "tabs.highContrast")
         // On for everyone who never touched it (Drice, 24 Oct 2026, on
         // Security's advice); a choice made before stands.
-        showsAddress = store.object(forKey: "tabs.address") as? Bool ?? true
+        showsAddress = store.object(forKey: "tabs.address") as? Bool
+            // Said once: on the tab only where there is no address field.
+            ?? !(store.object(forKey: "address.shown") as? Bool ?? true)
         tabClickAddressOnly = Retired.off("tabs.clickAddressOnly", store)
         tabClickKeepsName = store.bool(forKey: "tabs.clickKeepsName")
         tidiesTitles = store.bool(forKey: "tabs.tidy")
@@ -2846,7 +2849,7 @@ final class Preferences: ObservableObject {
         bookmarksFromMenu = store.bool(forKey: "bookmarks.fromMenu")
         goToSelection = store.object(forKey: "menu.goToSelection") as? Bool ?? true
         offersOtherBrowsers = store.bool(forKey: "menu.otherBrowsers")
-        alwaysShowsDownloads = store.bool(forKey: "downloads.button")
+        alwaysShowsDownloads = (store.object(forKey: "downloads.button") as? Bool ?? true)
         downloadIcons = store.bool(forKey: "downloads.icons")
         showsDownloadSpeed = store.bool(forKey: "downloads.speed")
         tabNumberStays = store.bool(forKey: "tabs.numberStays")
@@ -2975,7 +2978,7 @@ final class Preferences: ObservableObject {
         take(\.homeThemeImage, store.string(forKey: "home.theme.image"))
         take(\.homeTuning, "home.tuning", HomeTuning.read(store.string(forKey: "home.tuning")), or: HomeTuning())
         take(\.homeThemeBehindSidebar, store.bool(forKey: "home.theme.behindSidebar"))
-        take(\.navigationLeft, store.bool(forKey: "toolbar.left"))
+        take(\.navigationLeft, (store.object(forKey: "toolbar.left") as? Bool ?? true))
         take(\.compactStrip, store.bool(forKey: "tabs.compact"))
         take(\.sidebar, "sidebar", store.object(forKey: "sidebar") as? Bool,
              or: store.string(forKey: "manner").map { $0 == "side" } ?? SidebarDefault.fresh(testing: Store.testing))
@@ -2983,14 +2986,17 @@ final class Preferences: ObservableObject {
              or: .left)
         take(\.sideHides, store.bool(forKey: "sidebar.hides"))
         take(\.slidesColumn, store.bool(forKey: Motion.slidesKey))
-        take(\.liveReflow, store.bool(forKey: Preferences.liveReflowKey))
+        take(\.liveReflow, store.object(forKey: Preferences.liveReflowKey) as? Bool ?? true)
         take(\.roomyTabs, store.bool(forKey: "sidebar.roomy"))
+        take(\.ambientLight, "layout.ambient", store.object(forKey: "layout.ambient") as? Bool, or: true)
+        take(\.twoLineTabs, "sidebar.twoLines", store.object(forKey: "sidebar.twoLines") as? Bool, or: true)
         take(\.showsGroupColourBelowTabs, store.bool(forKey: "tabs.groupColourBelow"))
         take(\.peekMissionControl, store.bool(forKey: "links.peek.mission"))
         take(\.roomySquares, "sidebar.roomy.squares", store.object(forKey: "sidebar.roomy.squares") as? Bool, or: true)
         take(\.pinCorner, Preferences.pinCornerKey, store.string(forKey: Preferences.pinCornerKey).flatMap(PinCorner.init), or: .rounded)
         take(\.pinSize, Preferences.pinSizeKey, store.string(forKey: Preferences.pinSizeKey).flatMap(PinSize.init), or: .compact)
         take(\.doorsUp, store.bool(forKey: "sidebar.doorsUp"))
+        take(\.barMenu, store.object(forKey: "sidebar.barMenu") as? Bool ?? true)
         take(\.evenHelm, store.bool(forKey: "sidebar.evenHelm"))
         take(\.columnStill, store.bool(forKey: "sidebar.still"))
         take(\.wheelZoom, store.bool(forKey: "wheel.zoom"))
@@ -3010,9 +3016,7 @@ final class Preferences: ObservableObject {
         take(\.narrowsToIcons, store.object(forKey: "sidebar.narrowIcons") as? Bool ?? true)
         take(\.stripHelm, store.bool(forKey: "sidebar.narrowIcons.helm"))
         take(\.narrowed, store.bool(forKey: "sidebar.narrowed"))
-        take(\.expandPlayers, store.bool(forKey: "sidebar.expandPlayers"))
         take(\.showsSpotifyPlayer, store.bool(forKey: SpotifyPlayer.settingKey))
-        take(\.spotifyRowStyle, SpotifyRowStyle.key, store.string(forKey: SpotifyRowStyle.key).flatMap(SpotifyRowStyle.init), or: .thin)
         take(\.sideWidth, "sidebar.width", (store.object(forKey: "sidebar.width") as? Double).map { CGFloat($0) }
             .flatMap { (Metrics.sideMin...Metrics.sideMax).contains($0) ? $0 : nil }, or: Metrics.side)
         take(\.sidePanelWidth, "sidepanel.width", (store.object(forKey: "sidepanel.width") as? Double).map { CGFloat($0) }
@@ -3023,7 +3027,7 @@ final class Preferences: ObservableObject {
         take(\.lightsInFullScreen, store.bool(forKey: "window.lightsFullScreen"))
         take(\.menuBarOverPage, store.bool(forKey: "window.menuBarOver"))
         take(\.squareFolded, store.bool(forKey: "window.squareFolded"))
-        take(\.addressLine, store.bool(forKey: "address.shown"))
+        take(\.addressLine, (store.object(forKey: "address.shown") as? Bool ?? true))
         take(\.siteOnlyAddress, store.bool(forKey: "address.siteOnly"))
         take(\.pageColourAddress, store.bool(forKey: "address.pageColour"))
         take(\.paneToolbars, store.bool(forKey: "address.paneToolbars"))
@@ -3034,9 +3038,10 @@ final class Preferences: ObservableObject {
         take(\.floatingAddressOnClick, store.bool(forKey: "address.floatingOnClick"))
         take(\.scrollbarsFade, store.bool(forKey: "scrollbars.fade"))
         take(\.addressWidth, "address.width", store.string(forKey: "address.width").flatMap(AddressWidth.init), or: .small)
-        take(\.addressPlace, "address.place", store.string(forKey: "address.place").flatMap(AddressPlace.init), or: .side)
+        take(\.addressPlace, "address.place", store.string(forKey: "address.place").flatMap(AddressPlace.init), or: .page)
         take(\.glass, store.bool(forKey: "window.glass"))
         take(\.glassPages, store.bool(forKey: "window.glass.pages"))
+        take(\.glassClaude, "window.glass.claude", store.object(forKey: "window.glass.claude") as? Bool, or: true)
         take(\.glassDark, min(1, max(0, store.double(forKey: "window.glass.dark"))))
         take(\.glassGrain, "window.glass.grain", (store.object(forKey: "window.glass.grain") as? Double).map { min(1, max(0, $0)) }, or: 0.2)
         take(\.glassClear, "window.glass.clear", (store.object(forKey: "window.glass.clear") as? Double).map { min(1, max(0, $0)) }, or: 0.5)
@@ -3065,7 +3070,7 @@ final class Preferences: ObservableObject {
         take(\.bookmarksIconsOnly, store.bool(forKey: "bookmarks.iconsOnly"))
         take(\.bookmarksNewTabOnly, store.bool(forKey: "bookmarks.newTabOnly"))
         take(\.folderKeepsOpen, store.bool(forKey: "pins.folderKeepsOpen"))
-        take(\.alwaysShowsDownloads, store.bool(forKey: "downloads.button"))
+        take(\.alwaysShowsDownloads, (store.object(forKey: "downloads.button") as? Bool ?? true))
     }
 
     /// The setting as its line reads, or `fallback` where there's no line,

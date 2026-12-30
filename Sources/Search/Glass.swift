@@ -34,6 +34,11 @@ extension Browser {
     /// stage under the pages is left clear, as for a Home background.
     var pagesOnGlass: Bool { glassy && prefs.glassPages }
 
+    /// Settings › Glass › Glass behind Claude, and the glass on now: Claude
+    /// beside the page leaves out its ground, as the column does, and both
+    /// show the one glass laid under the window.
+    var claudeOnGlass: Bool { glassy && prefs.glassClaude }
+
     /// Whether the column lies on the glass, and so leaves out a ground of
     /// its own: not while it is folded, when it is out over the page
     /// whenever it shows, sliding out or back in included.
@@ -96,22 +101,193 @@ extension Browser {
         // the shade it gave under them.
         let clear = pagesOnGlass
         guard clear || ClearPages.on else { return }
+        let dim = prefs.glassDark > ClearPages.dimmest
+        let turned = ClearPages.on != clear || ClearPages.dim != dim
         ClearPages.on = clear
-        for tab in tabs { if let web = tab.built { ClearPages.apply(web) } }
+        ClearPages.dim = dim
+        for tab in tabs {
+            guard let web = tab.built else { continue }
+            ClearPages.apply(web)
+            if turned { ClearPages.ask(web) }
+        }
     }
 }
 
-/// Settings › Appearance › Glass › Pages on the glass: every page leaves
-/// out the ground WebKit draws under it, so the glass shows wherever the
-/// site itself paints nothing.
+/// Settings › Appearance › Glass › Pages on the glass: a page leaves out the
+/// ground WebKit draws under it, so the glass shows wherever the site itself
+/// paints nothing.
+///
+/// Only a page that reads on the glass. Plenty of sites paint no ground and
+/// count on the browser's white paper: without it their black writing lay on
+/// dark glass. So each page is asked how the writing that would lie on the
+/// glass is coloured, and one that wouldn't be read keeps its paper. Asked
+/// as it comes in, and again as it draws more or changes its look.
+///
+/// Nor one Search has darkened. Its site was made for white paper, whether
+/// it says so or not, and is shown the same page in the dark: clear, whole
+/// sites lost their background to the window's.
+@MainActor
 enum ClearPages {
     static var on = false
+    /// The glass is darkened (Settings › Glass › Darkness) past what black
+    /// writing reads on: in the light look every page keeps its paper.
+    static var dim = false
+    static let dimmest = 0.35
+
+    /// The pages that keep their paper.
+    private static let papered = NSHashTable<WKWebView>.weakObjects()
+    /// The ones that have said they read on the glass. Neither, a page
+    /// hasn't said yet, and is no proof of anything (see Dusk.look).
+    private static let sure = NSHashTable<WKWebView>.weakObjects()
+
+    /// The ones Search has darkened.
+    private static let dusked = NSHashTable<WKWebView>.weakObjects()
+
+    static func darkened(_ web: WKWebView, _ on: Bool) {
+        if on { dusked.add(web) } else { dusked.remove(web) }
+        if on { heard(false, from: web) }
+    }
+
+    static func readsOnGlass(_ web: WKWebView) -> Bool { sure.contains(web) }
+
+    /// Another document in the view, which has said nothing yet.
+    static func arrived(_ web: WKWebView) {
+        sure.remove(web)
+        ask(web)
+    }
+
+    /// Whether this page is without its paper now.
+    static func clears(_ web: WKWebView) -> Bool { on && !papered.contains(web) }
 
     static func apply(_ web: WKWebView) {
         guard web.responds(to: NSSelectorFromString("_setDrawsBackground:")) else { return }
-        web.setValue(!on, forKey: "drawsBackground")
-        web.underPageBackgroundColor = on ? .clear : nil
+        let clear = clears(web)
+        // The hole under it goes, or may come (GlassPanes).
+        if (web.value(forKey: "drawsBackground") as? Bool) == clear { GlassPanes.unsettle(web.window) }
+        web.setValue(!clear, forKey: "drawsBackground")
+        web.underPageBackgroundColor = clear ? .clear : (dusked.contains(web) ? Dusk.underPage : nil)
     }
+
+    /// What a page said of itself (see `script`).
+    static func heard(_ reads: Bool, from web: WKWebView) {
+        if reads { sure.add(web) } else { sure.remove(web) }
+        guard on, reads == papered.contains(web) else { return }
+        if reads { papered.remove(web) } else { papered.add(web) }
+        apply(web)
+        // A page with its paper can be left out of the blur (GlassPanes).
+        GlassPanes.unsettle(web.window)
+    }
+
+    /// The page asked, and `then` once it has answered; at once with the
+    /// pages off the glass.
+    static func ask(_ web: WKWebView?, then: (() -> Void)? = nil) {
+        guard on, let web else { then?(); return }
+        web.evaluateInSearch("window.__officeGlassDim = \(dim);" + script) { said in
+            MainActor.assumeIsolated {
+                if let reads = said as? Bool { heard(reads, from: web) }
+                then?()
+            }
+        }
+    }
+
+    /// True, the page reads on the glass; false, it needs its paper; null,
+    /// there is nothing on it yet to say. It stays in the page, and says so
+    /// again by itself when that changes (DuskRelay takes it).
+    static let script = #"""
+    (function () {
+      if (window.__officeGlass) return window.__officeGlass();
+      var doc = document, root = doc.documentElement, scheme = matchMedia('(prefers-color-scheme: dark)');
+      var pen = doc.createElement('canvas').getContext('2d', { willReadFrequently: true }), known = {};
+      var rgba = function (colour) {
+        if (known[colour]) return known[colour];
+        pen.clearRect(0, 0, 1, 1);
+        pen.fillStyle = 'rgba(0, 0, 0, 0)';
+        pen.fillStyle = colour;
+        pen.fillRect(0, 0, 1, 1);
+        return (known[colour] = pen.getImageData(0, 0, 1, 1).data);
+      };
+      var linear = function (c) { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      var light = function (colour) {
+        var p = rgba(colour);
+        return 0.2126 * linear(p[0]) + 0.7152 * linear(p[1]) + 0.0722 * linear(p[2]);
+      };
+      var skip = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1 };
+      var verdict = function () {
+        if (!doc.body) return null;
+        // Darkened by Search: it keeps its paper, dark.
+        if (window.__officeDusk && window.__officeDusk.dark()) return false;
+        if (!scheme.matches && window.__officeGlassDim) return false;
+        // In the dark, only one that says it is dark: any other has white
+        // paper in every browser, whatever is written over its pictures.
+        var meta = doc.querySelector('meta[name="color-scheme"]');
+        var says = /dark/.test(getComputedStyle(root).colorScheme + ' ' + (meta ? meta.content : ''));
+        if (scheme.matches && !says) return doc.readyState === 'loading' ? null : false;
+        var dark = scheme.matches, good = 0, all = 0, looked = 0, bare = new Map();
+        // Whether what an element writes lies on the page's own paper.
+        var onPaper = function (el) {
+          if (!el) return true;
+          if (bare.has(el)) return bare.get(el);
+          var style = getComputedStyle(el);
+          var said = rgba(style.backgroundColor)[3] < 128 && style.backgroundImage === 'none' && onPaper(el.parentElement);
+          bare.set(el, said);
+          return said;
+        };
+        var walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT), node;
+        while ((node = walker.nextNode()) && looked < 1500 && all < 4000) {
+          var words = node.data.trim().length, el = node.parentElement;
+          if (!words || !el || skip[el.tagName]) continue;
+          looked++;
+          var box = el.getBoundingClientRect();
+          if (box.width < 2 || box.height < 2 || box.bottom < 0 || box.top > innerHeight * 2) continue;
+          if (!onPaper(el)) continue;
+          var style = getComputedStyle(el);
+          if (style.visibility !== 'visible') continue;
+          var ink = light(style.color), n = Math.min(words, 200);
+          all += n;
+          if (dark ? ink > 0.18 : ink < 0.4) good += n;
+        }
+        if (all) return good >= all * 0.85;
+        if (doc.readyState !== 'complete') return null;
+        // Nothing written on the paper: it is as dark as the page says.
+        return true;
+      };
+      var last = null, waiting = 0, cost = 0;
+      var check = function () {
+        var start = performance.now(), now = verdict();
+        cost = performance.now() - start;
+        if (now === null || now === last) return now;
+        last = now;
+        try { webkit.messageHandlers.officeDusk.postMessage({ glass: now }); } catch (e) {}
+        return now;
+      };
+      var soon = function () {
+        if (waiting) return;
+        waiting = setTimeout(function () { waiting = 0; check(); }, Math.max(last === null ? 30 : 250, cost * 20));
+      };
+      // What it draws, until a while after it has loaded; its theme, for
+      // as long as it is up.
+      var grows = new MutationObserver(soon);
+      grows.observe(root, { childList: true, subtree: true });
+      var enough = function () { setTimeout(function () { grows.disconnect(); }, 15000); };
+      if (doc.readyState === 'complete') enough(); else addEventListener('load', function () { soon(); enough(); });
+      var themes = new MutationObserver(soon), watched = null;
+      var watch = function () {
+        if (doc.body === watched) return;
+        watched = doc.body;
+        [root, watched].forEach(function (el) {
+          if (el) themes.observe(el, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-color-mode', 'data-mode'] });
+        });
+      };
+      watch();
+      doc.addEventListener('DOMContentLoaded', function () { watch(); soon(); });
+      doc.addEventListener('load', function (e) { if (e.target.nodeName === 'LINK') soon(); }, true);
+      scheme.addEventListener('change', soon);
+      // Back or Forward to a page kept whole says it again.
+      addEventListener('pageshow', function (e) { if (e.persisted) { last = null; soon(); } });
+      window.__officeGlass = check;
+      return check();
+    })()
+    """#
 }
 
 /// The glass the card and the column sit on, tinted with the space's
@@ -407,8 +583,10 @@ final class GlassPanes: NSView {
               stage.layer?.mask == nil, let stageLayer = stage.layer else { return nil }
         why = "page"
         let pages = stage.subviews.compactMap { $0 as? WKWebView }.filter { !$0.isHidden && $0.alphaValue >= 1 }
+        // Every page there, not only the one on top: one on its way out or in
+        // is seen through a clear one.
         guard let page = pages.last, page.frame.contains(stage.bounds.insetBy(dx: 1, dy: 1)),
-              page.value(forKey: "drawsBackground") as? Bool != false else { return nil }
+              pages.allSatisfy({ !ClearPages.clears($0) && $0.value(forKey: "drawsBackground") as? Bool != false }) else { return nil }
         // Seen fully: nothing between it and the window faded.
         var layer: CALayer? = stageLayer
         while let at = layer {

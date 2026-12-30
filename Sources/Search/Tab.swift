@@ -21,7 +21,7 @@ enum Web {
     /// that with a CAPTCHA every few searches, and refused sign-ins as "not
     /// secure" (24 Sep 2026). Only Search's passkey patch has to stand in
     /// the page's own world, and nothing there leads back to it.
-    @MainActor static let world = WKContentWorld.world(name: "Search")
+    @MainActor static let world = WKContentWorld.world(name: "Kern")
 
     /// Every handler of Search's taken off a controller: in its own world,
     /// and in the page's, where they all were before 24 Sep 2026 — a tab
@@ -1052,6 +1052,10 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// A coding agent is working in this tab now (AgentControl): a dot on
     /// its icon's corner, gone once it moves on, goes idle or disconnects.
     @Published var agentWorking = false
+    /// What Claude in the side panel is doing in it (ClaudeOutside.swift).
+    @Published var claude: ClaudeTabState?
+    /// Opened by Claude, not by you.
+    var byClaude = false
 
     /// Not `web`: a tab asleep is muted without being woken, and hears of
     /// it when its page is built again.

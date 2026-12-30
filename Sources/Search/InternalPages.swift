@@ -80,10 +80,11 @@ struct InternalPage: Equatable {
         }
     }
 
-    /// The tab's icon: the symbol, drawn as a template so it takes the
-    /// colour of the row it sits in (see Mark).
+    /// The tab's icon: the symbol, drawn as a template so it takes
+    /// the accent colour where it is drawn (see Mark).
     var glyph: NSImage? {
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)?
+            .withSymbolConfiguration(.init(pointSize: 15, weight: .medium))
         image?.isTemplate = true
         return image
     }

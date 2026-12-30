@@ -252,7 +252,7 @@ final class Extensions: NSObject, ObservableObject {
     }
 
     private static func suite(_ profile: UUID) -> String {
-        "com.officecommun.search.extensions." + (Store.world ?? "main") + "." + profile.uuidString
+        "io.github.romeet9.kern.extensions." + (Store.world ?? "main") + "." + profile.uuidString
     }
 
     private var list: URL { Self.root(profile).appendingPathComponent("installed.json") }
@@ -1405,7 +1405,7 @@ final class Extensions: NSObject, ObservableObject {
             later(id, context, at: turn, because: reason, checkFirst: checkFirst)
             return false
         case .giveUp:
-            noteError("stopped restarting the extension after \(ExtensionWorkerRestarts.limit) tries in a row (\(reason)): Reload it here, or quit and reopen Search", for: id)
+            noteError("stopped restarting the extension after \(ExtensionWorkerRestarts.limit) tries in a row (\(reason)): Reload it here, or quit and reopen Kern", for: id)
             return false
         case .waiting, .stopped:
             return false
@@ -1828,7 +1828,7 @@ final class Extensions: NSObject, ObservableObject {
         defer { try? FileManager.default.removeItem(at: folder) }
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try Data(#"{"manifest_version": 3, "name": "Search", "version": "1"}"#.utf8).write(to: folder.appendingPathComponent("manifest.json"))
+            try Data(#"{"manifest_version": 3, "name": "Kern", "version": "1"}"#.utf8).write(to: folder.appendingPathComponent("manifest.json"))
             let standIn = WKWebExtensionContext(for: try await WKWebExtension(resourceBaseURL: folder))
             standIn.uniqueIdentifier = id
             standIn.baseURL = base
@@ -1903,7 +1903,7 @@ final class Extensions: NSObject, ObservableObject {
         let shown = newTabPage.flatMap(Browser.extensionHost(of:))
         let replacing = holder.map { "It asked to replace the new tab page, which “\($0.name)” shows now." } ?? "It asked to replace the new tab page."
         Task {
-            let yes = await ask("Show “\(item.name)” in new tabs?", detail: "\(replacing) You can change this later in Settings › Browsing › Home page.",
+            let yes = await ask("Show “\(item.name)” in new tabs?", detail: "\(replacing) You can change this later in Settings › Search › Home page.",
                                 icon: contexts[item.id]?.webExtension.icon(for: CGSize(width: 64, height: 64)), yes: "Keep It", no: "Don't Allow")
             if yes { setNewTabPage(item.id) } else { defaults.set(false, forKey: "extensions.newtab.\(item.id)") }
             // The tab just opened, if it is still the page it opened on.
@@ -2470,7 +2470,7 @@ final class Extensions: NSObject, ObservableObject {
 
     func ask(install name: String, wants: [String], icon: NSImage?, updating: Bool = false, fromApp: String? = nil,
              twin: Installed? = nil) async -> Bool {
-        let destination = Self.separate ? "“\(Profiles.shared.profile(profile).name)”" : "Search"
+        let destination = Self.separate ? "“\(Profiles.shared.profile(profile).name)”" : "Kern"
         return await ask(
             "Add “\(name)” to \(destination)?",
             detail: (fromApp.map { "From the Safari extension in “\($0)”.\n\n" } ?? "")
@@ -2484,7 +2484,7 @@ final class Extensions: NSObject, ObservableObject {
     func ask(proxy name: String, id: String) async -> Bool {
         await ask(
             "Let “\(name)” send what you browse through a proxy?",
-            detail: "It set a proxy before Search asked about this. Whoever runs that proxy can see which sites you visit, and anything not encrypted. Video calls go around it: WebRTC sends its own traffic, so a call can still show a site your address.\n\nUntil you allow it, Search doesn't use its proxy.",
+            detail: "It set a proxy before Kern asked about this. Whoever runs that proxy can see which sites you visit, and anything not encrypted. Video calls go around it: WebRTC sends its own traffic, so a call can still show a site your address.\n\nUntil you allow it, Kern doesn't use its proxy.",
             icon: contexts[id]?.webExtension.icon(for: CGSize(width: 64, height: 64)), yes: "Allow", no: "Don't Allow"
         )
     }
@@ -2510,7 +2510,7 @@ final class Extensions: NSObject, ObservableObject {
         let name = context.webExtension.displayName ?? "An extension"
         return await ask(
             "“\(name)” wants to record your screen or a window.",
-            detail: "macOS will ask what to share. Search remembers your answer for \(name); Settings › Extensions takes it back.",
+            detail: "macOS will ask what to share. Kern remembers your answer for \(name); Settings › Extensions takes it back.",
             icon: context.webExtension.icon(for: CGSize(width: 64, height: 64)), yes: "Continue", no: "Don't Allow")
     }
 
@@ -2799,7 +2799,7 @@ extension Extensions: WKWebExtensionControllerDelegate {
     static func mayOpen(_ url: URL) throws {
         let scheme = url.scheme?.lowercased() ?? ""
         guard scheme != "javascript", scheme != "file" else {
-            throw NSError(domain: "Search", code: 1, userInfo: [NSLocalizedDescriptionKey: "Cannot navigate to a \(scheme): URL."])
+            throw NSError(domain: "Kern", code: 1, userInfo: [NSLocalizedDescriptionKey: "Cannot navigate to a \(scheme): URL."])
         }
     }
 
@@ -2836,7 +2836,7 @@ extension Extensions: WKWebExtensionControllerDelegate {
         // and History while the extension believed them private. Refused,
         // as Chrome refuses when incognito isn't allowed (Security).
         if configuration.shouldBePrivate {
-            throw NSError(domain: "Search", code: 2, userInfo: [NSLocalizedDescriptionKey: "Private windows can't be opened by extensions."])
+            throw NSError(domain: "Kern", code: 2, userInfo: [NSLocalizedDescriptionKey: "Private windows can't be opened by extensions."])
         }
         for url in configuration.tabURLs { try Extensions.mayOpen(url) }
         // Tabs to move in, each as moveToWindow takes one: in a window's
@@ -2846,10 +2846,10 @@ extension Extensions: WKWebExtensionControllerDelegate {
         var moving: [(tab: Tab, from: Browser)] = []
         for asked in configuration.tabs {
             guard let tab = (asked as? ExtensionTab)?.tab, seen(tab, for: extensionContext), let from = browser(of: tab) else {
-                throw NSError(domain: "Search", code: 1, userInfo: [NSLocalizedDescriptionKey: "No tab with that id."])
+                throw NSError(domain: "Kern", code: 1, userInfo: [NSLocalizedDescriptionKey: "No tab with that id."])
             }
             guard tab.pin == nil, !tab.bench, !from.privateWindow, moving.first.map({ $0.from.profileID == from.profileID }) ?? true else {
-                throw NSError(domain: "Search", code: 4, userInfo: [NSLocalizedDescriptionKey: "That tab can't be moved to another window."])
+                throw NSError(domain: "Kern", code: 4, userInfo: [NSLocalizedDescriptionKey: "That tab can't be moved to another window."])
             }
             moving.append((tab, from))
         }
@@ -2867,7 +2867,7 @@ extension Extensions: WKWebExtensionControllerDelegate {
                 let own = [Extensions.scheme, Extensions.formerScheme].contains(scheme)
                     && url.host()?.lowercased() == extensionContext.uniqueIdentifier.lowercased()
                 guard scheme == "https" || scheme == "http" || own || url.absoluteString == "about:blank" else {
-                    throw NSError(domain: "Search", code: 3, userInfo: [NSLocalizedDescriptionKey: "A popup window shows a website or the extension's own page."])
+                    throw NSError(domain: "Kern", code: 3, userInfo: [NSLocalizedDescriptionKey: "A popup window shows a website or the extension's own page."])
                 }
             }
         }
@@ -3120,7 +3120,7 @@ final class ExtensionTab: NSObject, WKWebExtensionTab {
 
     private func checkAccess(_ context: WKWebExtensionContext) throws {
         guard !hidden(context) else {
-            throw NSError(domain: "Search", code: 1, userInfo: [NSLocalizedDescriptionKey: "No tab with that id."])
+            throw NSError(domain: "Kern", code: 1, userInfo: [NSLocalizedDescriptionKey: "No tab with that id."])
         }
     }
 
@@ -3243,7 +3243,7 @@ final class ExtensionWindow: NSObject, WKWebExtensionWindow {
     /// windows.remove.
     func close(for context: WKWebExtensionContext) async throws {
         guard context.hasAccessToPrivateData || browser?.tabs.contains(where: { $0.shy }) != true else {
-            throw NSError(domain: "Search", code: 1, userInfo: [NSLocalizedDescriptionKey: "The window contains private tabs this extension cannot access."])
+            throw NSError(domain: "Kern", code: 1, userInfo: [NSLocalizedDescriptionKey: "The window contains private tabs this extension cannot access."])
         }
         browser?.window?.performClose(nil)
     }
@@ -3290,11 +3290,13 @@ struct ExtensionSlot: View {
     /// hide outright — the row there has room for only some of them, and
     /// the second row is no wider than the first. One everywhere else.
     var rows = 1
+    /// The puzzle with nothing installed too, as in the window's top row.
+    var always = false
 
     var body: some View {
         if #available(macOS 15.4, *) {
             ExtensionButtons(browser: browser, extensions: Extensions.of(browser?.profileID ?? Profile.personalID), edge: edge, room: room, puzzle: puzzle, live: live,
-                             vertical: vertical, rows: rows)
+                             vertical: vertical, rows: rows, always: always)
         }
     }
 
@@ -3318,12 +3320,14 @@ struct ExtensionSlot: View {
 struct ExtensionsAtAddress: View {
     var browser: Browser?
     let width: CGFloat
+    /// The address's own width, less than the row's with the dots beside it.
+    var line: CGFloat? = nil
     let beside: Bool
     var shown = true
 
     var body: some View {
         if #available(macOS 15.4, *) {
-            Placed(browser: browser, extensions: Extensions.of(browser?.profileID ?? Profile.personalID), width: width, beside: beside, shown: shown)
+            Placed(browser: browser, extensions: Extensions.of(browser?.profileID ?? Profile.personalID), width: width, line: line ?? width, beside: beside, shown: shown)
         }
     }
 
@@ -3355,12 +3359,13 @@ struct ExtensionsAtAddress: View {
         var browser: Browser?
         @ObservedObject var extensions: Extensions
         let width: CGFloat
+        let line: CGFloat
         let beside: Bool
         let shown: Bool
 
         var body: some View {
             let pinned = extensions.pinnedButtons
-            let fit = pinned.count <= ExtensionsAtAddress.beside(width: width, arc: arc)
+            let fit = pinned.count <= ExtensionsAtAddress.beside(width: line, arc: arc)
             if beside, fit, !pinned.isEmpty {
                 // Trailing: the anchors stay put under an open popup.
                 ExtensionButtons.PinnedExtensions(browser: browser, extensions: extensions, buttons: pinned,
@@ -3447,9 +3452,13 @@ private struct ExtensionButtons: View {
     var live = true
     var vertical = false
     var rows = 1
+    var always = false
+    @Environment(\.glassRow) private var glass
 
     var body: some View {
-        if !extensions.installed.isEmpty {
+        // In the window's top row the button is always there: with nothing
+        // installed, its list is where the first one comes from.
+        if !extensions.installed.isEmpty || ((glass || always) && puzzle) {
             let stack = vertical ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
             stack {
                 // Two rows where the foot allows them (rows), the rest only
@@ -3468,6 +3477,7 @@ private struct ExtensionButtons: View {
                      help: "Extensions", alternate: { extensions.openManager(in: browser) }, nudge: 1) {
                     extensions.menuOwner = PuzzleList.pressed(owner: extensions.menuOwner, key: key, live: live)
                 }
+                .modifier(PuzzleGlass(on: glass && puzzle))
                 // The anchor popups hang from goes with the copy in use: with
                 // the puzzle at the top, the foot's copy is neither live nor
                 // shown, so only the top one registers.
@@ -3478,6 +3488,7 @@ private struct ExtensionButtons: View {
                                               set: { if !$0 { extensions.menuOwner = PuzzleList.closed(owner: extensions.menuOwner, key: key, live: live) } }),
                          hangingFrom: edge) {
                     ExtensionMenu(browser: browser, extensions: extensions)
+                        .environment(\.glassRow, false)
                 }
                 // Hidden, it stays as a point to hang the list and popups
                 // from: an extension's own key still opens them.
@@ -3675,7 +3686,7 @@ private struct ExtensionMenu: View {
         VStack(alignment: .leading, spacing: 0) {
             let buttons = extensions.buttons
             if buttons.isEmpty {
-                Text("None of your extensions is on")
+                Text(extensions.installed.isEmpty ? "No extensions yet" : "None of your extensions is on")
                     .font(.system(size: 12.5))
                     .foregroundStyle(Palette.muted)
                     .padding(14)
@@ -3839,4 +3850,12 @@ private final class HiddenPage: NSObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finish(true) }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { finish(false) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { finish(false) }
+}
+
+/// The puzzle in the window's top row: a round button of glass.
+private struct PuzzleGlass: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.modifier(GlassShape(shape: Circle())) } else { content }
+    }
 }

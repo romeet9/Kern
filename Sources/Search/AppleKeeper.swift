@@ -41,7 +41,7 @@ import Security
 @MainActor
 final class AppleKeeper {
     nonisolated static let flag = "--apple-passwords-keeper"
-    nonisolated static let log = Logger(subsystem: "com.officecommun.search", category: "ApplePasswords")
+    nonisolated static let log = Logger(subsystem: "io.github.romeet9.kern", category: "ApplePasswords")
     nonisolated static var folder: URL { Store.file("AppleKeeper") }
     nonisolated static var socket: URL { folder.appendingPathComponent("keeper.sock") }
 
@@ -201,8 +201,8 @@ final class AppleKeeper {
         channel.onEnd = { [weak self, weak channel] in
             guard let self, let channel, self.client === channel else { return }
             self.client = nil
-            guard self.keeping else { return self.end("Search went, with nothing to keep") }
-            Self.log.notice("Keeper: Search went, the pairing is kept for the next one")
+            guard self.keeping else { return self.end("Kern went, with nothing to keep") }
+            Self.log.notice("Keeper: Kern went, the pairing is kept for the next one")
             // Kept: no time limit, until the pairing is let go.
             self.nudgeWhileAway()
         }
@@ -216,7 +216,7 @@ final class AppleKeeper {
         away?.cancel()
         let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.schedule(wallDeadline: .now() + waits)
-        timer.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.end("Search didn't come back") } }
+        timer.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.end("Kern didn't come back") } }
         timer.resume()
         away = timer
     }
@@ -234,7 +234,7 @@ final class AppleKeeper {
                 guard let self else { return }
                 guard self.socketIsOurs() else { return self.end("socket gone") }
                 self.missing = self.installed() ? 0 : self.missing + 1
-                guard self.missing < 2 else { return self.end("Search isn't on the Mac any more") }
+                guard self.missing < 2 else { return self.end("Kern isn't on the Mac any more") }
                 do { try self.helper.send(AppleMessages.tabEvent(tab: 1)) } catch { self.end("the helper couldn't be written to") }
             }
         }
@@ -274,7 +274,7 @@ final class AppleKeeper {
                 keeping = true
             case "release":
                 keeping = false
-            case "stop": end("Search let go of the pairing")
+            case "stop": end("Kern let go of the pairing")
             default: break
             }
             return
@@ -531,7 +531,7 @@ protocol PairingStore: AnyObject {
 /// only apps signed as Search with its profile can read it.
 final class KeychainPairings: PairingStore {
     static let shared = KeychainPairings()
-    private let service = "com.officecommun.search.apple-passwords-pairing"
+    private let service = "io.github.romeet9.kern.apple-passwords-pairing"
 
     private var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,

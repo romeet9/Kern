@@ -53,7 +53,7 @@ struct AboutView: View {
                 .resizable()
                 .frame(width: 72, height: 72)
                 .padding(.bottom, 10)
-            Text(verbatim: "Search")
+            Text(verbatim: "Kern")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Palette.ink)
             Text(verbatim: AboutView.versionLine)
@@ -61,16 +61,14 @@ struct AboutView: View {
                 .foregroundStyle(Palette.muted)
                 .textSelection(.enabled)
                 .padding(.top, 3)
-            // The site, as a link: a web search for "Search" no longer
-            // finds it first.
             Button { Links.openWebsite() } label: {
-                Text(verbatim: Links.website.host() ?? "searchbrowser.app")
+                Text(verbatim: "Kern on GitHub")
                     .font(.system(size: 11))
                     .underline()
                     .foregroundStyle(Palette.muted)
             }
             .buttonStyle(.plain)
-            .help("Open searchbrowser.app in a tab")
+            .help("Open Kern's GitHub page in a tab")
             .padding(.top, 3)
             if WhatsNew.current != nil {
                 Pill("What's New", action: whatsNew)
@@ -98,6 +96,6 @@ struct AboutView: View {
     }
 
     static var copyright: String {
-        Bundle.main.infoDictionary?["NSHumanReadableCopyright"] as? String ?? "© Office Commun · Search"
+        Bundle.main.infoDictionary?["NSHumanReadableCopyright"] as? String ?? "Based on Search, © 2026 Office Commun"
     }
 }

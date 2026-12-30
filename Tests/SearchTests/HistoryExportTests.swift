@@ -108,10 +108,10 @@ final class HistoryExportTests: XCTestCase {
 
     func testTheFileIsNamedForItsProfileOnlyWhenThereAreSeveral() {
         let work = Profile(id: UUID(), name: "Work", home: UUID())
-        XCTAssertEqual(Browser.historyFileName(work, several: false), "Search History.json")
-        XCTAssertEqual(Browser.historyFileName(work, several: true), "Search History (Work).json")
+        XCTAssertEqual(Browser.historyFileName(work, several: false), "Kern History.json")
+        XCTAssertEqual(Browser.historyFileName(work, several: true), "Kern History (Work).json")
         let odd = Profile(id: UUID(), name: "a/b:c", home: UUID())
-        XCTAssertEqual(Browser.historyFileName(odd, several: true), "Search History (a-b-c).json",
+        XCTAssertEqual(Browser.historyFileName(odd, several: true), "Kern History (a-b-c).json",
                        "a slash or colon in the name never reads as a folder")
     }
 

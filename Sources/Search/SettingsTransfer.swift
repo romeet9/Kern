@@ -51,7 +51,10 @@ struct SettingsTransfer: Codable, Equatable {
         // defaults or treat a file key as a preference name.
         @MainActor private static let choices: [String: (title: String, path: ReferenceWritableKeyPath<Preferences, Bool>)] = [
             "slidesColumn": ("Slide the column in and out", \.slidesColumn),
+            "ambientLight": ("Ambient light", \.ambientLight),
+            "twoLineTabs": ("Two-line tabs", \.twoLineTabs),
             "roomySquares": ("Bigger pinned squares", \.roomySquares),
+            "barMenu": ("One menu for the sidebar's buttons", \.barMenu),
             "doorsUp": ("Column buttons at the top", \.doorsUp),
             "evenHelm": ("Space out back, forward and reload", \.evenHelm),
             "columnStill": ("Move the window by its top only", \.columnStill),
@@ -76,6 +79,7 @@ struct SettingsTransfer: Codable, Equatable {
             "scrollbarsFade": ("Fade scroll bars after scrolling", \.scrollbarsFade),
             "glass": ("Glass", \.glass),
             "glassPages": ("Pages on the glass", \.glassPages),
+            "glassClaude": ("Claude on the glass", \.glassClaude),
             "liquidTabs": ("Liquid Glass tab", \.liquidTabs),
             "liquidPins": ("Glass on pinned squares", \.liquidPins),
 
@@ -360,7 +364,7 @@ struct SettingsTransfer: Codable, Equatable {
         var errorDescription: String? {
             switch self {
             case .size: return "The settings file is larger than 1 MB."
-            case .version: return "This settings file needs a newer version of Search."
+            case .version: return "This settings file needs a newer version of Kern."
             }
         }
     }
@@ -371,11 +375,11 @@ extension Browser {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         panel.prompt = "Import"
-        panel.message = "Choose a Search Settings JSON file to review before importing."
+        panel.message = "Choose a Kern Settings JSON file to review before importing."
         let open: (NSApplication.ModalResponse) -> Void = { [weak self] result in
             guard result == .OK, let file = panel.url, let self else { return }
             if !self.takeSettingsFile(file) {
-                self.announce("Choose a Search settings file (.json) up to 1 MB.")
+                self.announce("Choose a Kern settings file (.json) up to 1 MB.")
             }
         }
         if let window { panel.beginSheetModal(for: window, completionHandler: open) } else { open(panel.runModal()) }
@@ -384,7 +388,7 @@ extension Browser {
     func exportSettings() {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
-        panel.nameFieldStringValue = "Search Settings.json"
+        panel.nameFieldStringValue = "Kern Settings.json"
         panel.message = "Save layout, tab, privacy and ad blocking choices. Custom rules and subscription addresses may contain private information."
         let includeFilters = NSButton(checkboxWithTitle: "Include custom rules and subscription addresses", target: nil, action: nil)
         includeFilters.sizeToFit()
@@ -410,7 +414,7 @@ extension Browser {
             let subscriptions = transfer.newSubscriptions(excluding: filters.lists)
             let plan = transfer.plan(for: prefs, filters: filters)
             let alert = NSAlert()
-            alert.messageText = "Import Search settings?"
+            alert.messageText = "Import Kern settings?"
             alert.informativeText = plan.changes.isEmpty ? "Your settings already match the supported choices in this file."
                 : "Review the changes before importing."
             // Your own rules lost: said above the list, not somewhere in it.

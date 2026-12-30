@@ -68,6 +68,58 @@ enum IconBackdrop {
         return measured
     }
 
+    /// The one colour a site is known by, from its icon: the hue most of its
+    /// clear colours share. nil for a black, white or grey one. Worked out
+    /// once, when a pinned box first asks for it (PinBox), and kept as the
+    /// luminance is.
+    static func tint(of icon: NSImage) -> Color? {
+        if let known = tints.object(forKey: icon) { return known.value }
+        let found = dominant(icon)
+        tints.setObject(Tint(found), forKey: icon)
+        return found
+    }
+
+    private final class Tint: NSObject {
+        let value: Color?
+        init(_ value: Color?) { self.value = value }
+    }
+
+    private static let tints = NSMapTable<NSImage, Tint>.weakToStrongObjects()
+
+    private static func dominant(_ icon: NSImage) -> Color? {
+        let side = 32, bins = 24
+        guard !icon.isTemplate, let pixels = pixels(of: icon, width: side, height: side) else { return nil }
+        var weights = [Double](repeating: 0, count: bins)
+        var sums = [SIMD3<Double>](repeating: .zero, count: bins)
+        var whole = 0.0, clear = 0.0
+        for index in stride(from: 0, to: pixels.count, by: 4) {
+            let alpha = Double(pixels[index + 3]) / 255
+            guard alpha > 0.5 else { continue }
+            whole += alpha
+            let c = SIMD3(Double(pixels[index]), Double(pixels[index + 1]), Double(pixels[index + 2])) / 255 / alpha
+            let high = min(1, c.max()), chroma = high - max(0, c.min())
+            guard chroma >= 0.2 else { continue }
+            clear += alpha
+            let turn: Double = high == c.x ? (c.y - c.z) / chroma : high == c.y ? 2 + (c.z - c.x) / chroma : 4 + (c.x - c.y) / chroma
+            let hue = (turn / 6).truncatingRemainder(dividingBy: 1)
+            let bin = min(bins - 1, Int((hue < 0 ? hue + 1 : hue) * Double(bins)))
+            weights[bin] += alpha * chroma
+            sums[bin] += c * alpha * chroma
+        }
+        // A few stray coloured pixels round a grey mark are not its colour.
+        guard whole > 0, clear / whole >= 0.05 else { return nil }
+        // With the hues either side of it: a gradient falls over several.
+        func round(_ bin: Int) -> [Int] { [(bin + bins - 1) % bins, bin, (bin + 1) % bins] }
+        func share(_ bin: Int) -> Double { round(bin).reduce(0) { $0 + weights[$1] } }
+        guard let best = weights.indices.max(by: { share($0) < share($1) }), share(best) > 0 else { return nil }
+        var c = round(best).reduce(SIMD3<Double>.zero) { $0 + sums[$1] } / share(best)
+        // A navy or a maroon is lifted, or the wash would only darken the box.
+        let high = c.max()
+        if high > 0, high < 0.7 { c *= 0.7 / high }
+        c = pointwiseMin(c, SIMD3(repeating: 1))
+        return Color(.sRGB, red: c.x, green: c.y, blue: c.z)
+    }
+
     /// How many times an icon was measured, for the tests.
     private(set) static var measured = 0
 

@@ -1,15 +1,15 @@
 import SwiftUI
 
-// What plays in another tab, at the foot of the sidebar: the tab's icon
-// and title, its pause, and a click on it to go there. Paused from here, it
-// stays, with its play and a cross to put it away, until it plays again,
-// its page goes or the tab sleeps.
+// What plays in another tab, at the foot of the sidebar: its title, who it's
+// by and its pause, in plain words (TextPlayer.swift), and a click on the
+// title to go there. Paused from here, it stays, with its play, until it
+// plays again, its page goes or the tab sleeps.
 //
-// On unless turned off in Settings › Appearance › Tabs, and only with the
-// tabs down the side, titles and all: a sidebar of icons alone has no room
-// for its title and buttons. Off, nothing of it reaches a page: the pause
-// is two lines of script run in Search's world when it is pressed, and
-// never before.
+// On unless turned off in Settings, and only with the tabs down the side,
+// titles and all: a sidebar of icons alone has no room for it. A page out of
+// sight is asked what it plays when that changes, and how far along it is
+// only while the pointer is on its row; paused by two lines of script run in
+// Search's world when the pause is pressed, never before.
 //
 // A row for each tab making a sound out of sight, the newest at the top:
 // not the page on screen, nor the other page of a pair on screen, nor one
@@ -144,88 +144,5 @@ extension Browser {
         } else if !stilled {
             sounding.removeAll { $0 == tab.id }
         }
-    }
-}
-
-/// The row itself, above the doors at the foot of the sidebar. A card's
-/// hairline rather than a tab's ground, so it never reads as one more tab.
-struct PlayerRow: View {
-    @Environment(\.greys) private var greys
-    @ObservedObject var browser: Browser
-    @ObservedObject var prefs: Preferences
-    @ObservedObject var tab: Tab
-    var bordered = true
-
-    @State private var hovering = false
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Mark(icon: tab.icon, letter: tab.monogram, size: prefs.roomyTabs ? 17 : 15)
-                .playerPart(.icon)
-            Text(tab.label)
-                .font(.system(size: prefs.sideTitle))
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .foregroundStyle(hovering ? Palette.ink.opacity(0.7) : Palette.muted)
-                .playerPart(.title)
-            Spacer(minLength: 0)
-            if tab.stilled && hovering {
-                // Paused from here and not wanted again: the row goes until
-                // the tab plays again.
-                PlayerButton(symbol: "xmark", help: "Put Away") { tab.handPause() }
-                    .transition(.opacity)
-            }
-            PlayerButton(symbol: tab.stilled ? "play.fill" : "pause.fill", help: tab.stilled ? "Play" : "Pause") {
-                if tab.stilled { tab.playAgain() } else { tab.still() }
-            }
-            .playerPart(.play)
-        }
-        .padding(.leading, 10)
-        .padding(.trailing, 7)
-        .frame(height: prefs.sideRow)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(hovering ? greys.hover : .clear)
-        )
-        .overlay {
-            if bordered {
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(Palette.hairline, lineWidth: 1)
-            }
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-        // The buttons take their own clicks; the rest of the row is the way
-        // to the tab.
-        .onTapGesture { browser.goToPlayer(tab) }
-        .onHover { hovering = $0 }
-        .help("Go to the tab")
-        .animation(Motion.quick, value: hovering)
-        .animation(Motion.quick, value: tab.stilled)
-    }
-}
-
-/// One of the row's buttons, drawn as the tab's speaker is: a symbol, with
-/// the cross's faint disc behind it under the pointer.
-private struct PlayerButton: View {
-    let symbol: String
-    let help: String
-    let act: () -> Void
-
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: act) {
-            Image(systemName: symbol)
-                .font(.system(size: 8, weight: .semibold))
-                .foregroundStyle(Palette.muted)
-                .frame(width: 15, height: 15)
-                .background(Palette.ink.opacity(hovering ? 0.07 : 0), in: Circle())
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .help(help)
-        .animation(Motion.quick, value: hovering)
     }
 }

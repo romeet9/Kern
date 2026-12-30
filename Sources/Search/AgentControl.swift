@@ -43,9 +43,9 @@ import WebKit
 // client: no script or CSS of its own runs in a page, only Search's
 // (PageScripts), in Search's own world. Values of password, card and
 // one-time-code fields never leave the page — those it fills itself, and
-// any box seen as a password, stay secret for good — and pictures black out
-// those, every frame, and whatever can't be read. Secret-looking values are
-// taken out of the addresses it is given. No cookies, no storage, nothing
+// any box seen as a password, stay secret for good. Pictures are of the
+// page whole, as you see it, with nothing blacked out. Secret-looking values
+// are taken out of the addresses it is given. No cookies, no storage, nothing
 // from the keychain, no camera, microphone, screen, location or
 // notifications, and no offer to save a password it signed in with. No
 // files chosen, no downloads, and no address but http and https: not
@@ -546,8 +546,8 @@ final class AgentSession: ObservableObject, Identifiable {
 
     /// Why "Always allow" isn't offered, or nil when it is.
     var noAlways: String? {
-        guard AgentTrust.shared.usable else { return "this copy of Search has nowhere safe to keep it" }
-        guard let launcher else { return "Search couldn't tell which program started it" }
+        guard AgentTrust.shared.usable else { return "this copy of Kern has nowhere safe to keep it" }
+        guard let launcher else { return "Kern couldn't tell which program started it" }
         return launcher.unrememberable
     }
 
@@ -596,7 +596,7 @@ final class AgentSession: ObservableObject, Identifiable {
 @MainActor
 final class AgentControl: ObservableObject {
     static let shared = AgentControl()
-    nonisolated static let log = Logger(subsystem: "com.officecommun.search", category: "Agent")
+    nonisolated static let log = Logger(subsystem: "io.github.romeet9.kern", category: "Agent")
 
     /// In a folder of its own beside the session file, 0700 and this
     /// user's: a test world's is its own.
@@ -748,7 +748,7 @@ final class AgentControl: ObservableObject {
         }
         fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
         if Date() < quietUntil {
-            let refusal = AgentRefusal(code: "not_now", message: "Search was just told no, or stopped",
+            let refusal = AgentRefusal(code: "not_now", message: "Kern was just told no, or stopped",
                                        hint: "Ask again in a few seconds, once.")
             Self.write(refusal.said, to: fd)
             close(fd)
@@ -756,7 +756,7 @@ final class AgentControl: ObservableObject {
             return
         }
         if sessions.count >= Self.mostAgents {
-            let refusal = AgentRefusal(code: "busy", message: "Too many agents are using Search",
+            let refusal = AgentRefusal(code: "busy", message: "Too many agents are using Kern",
                                        hint: "Wait for one to finish.")
             Self.write(refusal.said, to: fd)
             close(fd)
@@ -939,8 +939,8 @@ final class AgentControl: ObservableObject {
         switch code {
         case "hello_first": return "Say hello first"
         case "said_hello": return "Already said"
-        case "not_allowed": return "You were not allowed to use Search"
-        default: return "Stopped in Search"
+        case "not_allowed": return "You were not allowed to use Kern"
+        default: return "Stopped in Kern"
         }
     }
 
@@ -963,7 +963,7 @@ final class AgentControl: ObservableObject {
             AgentTrust.shared.suspend(client: session.client, also: session.admittedBy)
             Self.log.notice("stopped: \(session.client, privacy: .public) is asked about again from now on")
         }
-        session.hello?(AgentRefusal(code: "stopped", message: "Stopped in Search").said)
+        session.hello?(AgentRefusal(code: "stopped", message: "Stopped in Kern").said)
         session.hello = nil
         session.consent.end()
         // What was said last goes if the socket takes it now; nothing waits.
@@ -1132,7 +1132,7 @@ final class AgentControl: ObservableObject {
             pump(session)
             askNext()
         } else {
-            hello?(AgentRefusal(code: "not_allowed", message: "You were not allowed to use Search").said)
+            hello?(AgentRefusal(code: "not_allowed", message: "You were not allowed to use Kern").said)
             // Nobody new for a few seconds, so the same program can't put
             // the question straight back up. Don't Allow All: every one
             // waiting its turn refused too, none of them asked on the way
@@ -1142,7 +1142,7 @@ final class AgentControl: ObservableObject {
                 let rest = sessions.filter { $0 !== session && $0.consent.state == .connected }
                 for other in rest { other.waiting = false }
                 for other in rest {
-                    other.hello?(AgentRefusal(code: "not_allowed", message: "You were not allowed to use Search").said)
+                    other.hello?(AgentRefusal(code: "not_allowed", message: "You were not allowed to use Kern").said)
                     other.hello = nil
                     end(other, "not allowed, with the rest")
                 }
@@ -1310,7 +1310,7 @@ final class AgentControl: ObservableObject {
             // Said first, so the client knows to ask again when it next
             // needs Search, rather than taking it for Stop.
             say(["error": ["code": "idle", "message": "Let go after a while with nothing asked",
-                           "hint": "Connect again when you next need Search."]], to: session)
+                           "hint": "Connect again when you next need Kern."]], to: session)
             end(session, "idle")
         }
     }
@@ -1405,7 +1405,7 @@ final class AgentControl: ObservableObject {
             session.browser = key.map { $0.privateWindow ? Browsers.regularWindow(profile: $0.profileID, foreground: true) : $0 }
                 ?? Browsers.primary
             guard session.browser != nil else {
-                refuse(AgentRefusal(code: "no_window", message: "Search has no window open"))
+                refuse(AgentRefusal(code: "no_window", message: "Kern has no window open"))
                 end(session, "no window")
                 return
             }
@@ -1486,7 +1486,7 @@ final class AgentControl: ObservableObject {
                     throw AgentRefusal(code: "bad_key", message: "Not a key this can press",
                                        hint: "Enter, Tab, Escape, Backspace, an arrow, or one character, after shift+, alt+ or ctrl+. Never cmd.")
                 }
-                guard live(session) else { throw AgentRefusal(code: "stopped", message: "Stopped in Search") }
+                guard live(session) else { throw AgentRefusal(code: "stopped", message: "Stopped in Kern") }
                 PageRoom.shared.house(tab)
                 let since = Date(), before = tab.address
                 PageHands.key(tab.web, code: key.code, characters: key.characters, flags: key.flags)
@@ -1501,7 +1501,7 @@ final class AgentControl: ObservableObject {
                 answer(["bye": true])
                 DispatchQueue.main.async { [weak self] in self?.end(session, "it said goodbye") }
             default:
-                throw AgentRefusal(code: "no_verb", message: "Search doesn't do “\(verb)” for an agent")
+                throw AgentRefusal(code: "no_verb", message: "Kern doesn't do “\(verb)” for an agent")
             }
         } catch let refusal as AgentRefusal {
             refuse(refusal)
@@ -1512,7 +1512,7 @@ final class AgentControl: ObservableObject {
 
     private static let badAddress = AgentRefusal(
         code: "refused_address", message: "Only http and https addresses",
-        hint: "Search's own pages, Settings, extensions and files are not for agents."
+        hint: "Kern's own pages, Settings, extensions and files are not for agents."
     )
 
     /// The tab a request's page handle names, if it may be used that way.
@@ -1562,7 +1562,7 @@ final class AgentControl: ObservableObject {
     private func page(_ tab: Tab, _ session: AgentSession, _ script: String,
                       _ done: @escaping (Result<[String: Any], AgentRefusal>) -> Void) {
         guard live(session) else {
-            done(.failure(AgentRefusal(code: "stopped", message: "Stopped in Search")))
+            done(.failure(AgentRefusal(code: "stopped", message: "Stopped in Kern")))
             return
         }
         let web: WKWebView
@@ -1577,7 +1577,7 @@ final class AgentControl: ObservableObject {
         }
         web.evaluateJavaScript(script, in: nil, in: Web.world) { [weak self] result in
             guard let self, live(session) else {
-                done(.failure(AgentRefusal(code: "stopped", message: "Stopped in Search")))
+                done(.failure(AgentRefusal(code: "stopped", message: "Stopped in Kern")))
                 return
             }
             switch result {
@@ -1648,7 +1648,7 @@ final class AgentControl: ObservableObject {
         func finish(late: Bool = false) {
             guard !answered else { return }
             answered = true
-            guard live(session) else { return answer(AgentRefusal(code: "stopped", message: "Stopped in Search").said) }
+            guard live(session) else { return answer(AgentRefusal(code: "stopped", message: "Stopped in Kern").said) }
             var out = describe(tab, session)
             if late { out["timeout"] = true }
             answer(out)
@@ -1929,7 +1929,7 @@ final class AgentControl: ObservableObject {
             switch result {
             case .failure(let refusal): answer(refusal.said)
             case .success(let seen):
-                guard self.live(session) else { return answer(AgentRefusal(code: "stopped", message: "Stopped in Search").said) }
+                guard self.live(session) else { return answer(AgentRefusal(code: "stopped", message: "Stopped in Kern").said) }
                 let since = Date()
                 guard let at = seen["at"] as? [Double], PageHands.click(tab.web, at: at) else {
                     answer(AgentRefusal(code: "not_clicked", message: "The page had nowhere to click").said)
@@ -1983,7 +1983,7 @@ final class AgentControl: ObservableObject {
                         SecureInput.resign(web)
                         SecureInput.scheduleRelease()
                     }
-                    return answer(AgentRefusal(code: "stopped", message: "Stopped in Search").said)
+                    return answer(AgentRefusal(code: "stopped", message: "Stopped in Kern").said)
                 }
                 PageHands.type(text, into: web)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
@@ -2074,66 +2074,25 @@ final class AgentControl: ObservableObject {
         look()
     }
 
-    /// A picture of its own tab only, with every secret field and card
-    /// form blacked out before it leaves.
+    /// A picture of its own tab only, whole, as you would see it: nothing in
+    /// it is blacked out, so a code or a card number on the page is in it.
     private func shot(_ request: [String: Any], _ session: AgentSession, _ browser: Browser, _ answer: @escaping ([String: Any]) -> Void) throws {
         let tab = try self.tab(request, session, browser, .drive)
         let width = (request["width"] as? Double).map { min(max($0, 200), 2560) }
-        let key = Self.key + "Hidden"
-        // Put back whatever happens, alive or not: the page is yours too.
-        func putBack() {
-            tab.web.evaluateJavaScript(PageScripts.shown(key: key), in: nil, in: Web.world) { _ in }
-        }
-        // Hidden in the page for the time of the picture, so a scroll
-        // between measuring and taking it can't uncover anything; the
-        // boxes are painted over as well.
-        page(tab, session, PageScripts.hidden(key: key)) { result in
-            guard case .success(let found) = result else {
-                putBack()
-                if case .failure(let refusal) = result { answer(refusal.said) }
-                return
-            }
+        PageHands.snapshot(tab.web, width: width) { taken in
             guard self.live(session) else {
-                putBack()
-                return answer(AgentRefusal(code: "stopped", message: "Stopped in Search").said)
+                return answer(AgentRefusal(code: "stopped", message: "Stopped in Kern").said)
             }
-            PageHands.snapshot(tab.web, width: width) { taken in
-                putBack()
-                switch taken {
-                case .failure(let error):
-                    answer(AgentRefusal(code: "no_picture", message: error.localizedDescription).said)
-                case .success(let rep):
-                    let across = found["width"] as? Double ?? Double(rep.pixelsWide)
-                    let scale = across > 0 ? Double(rep.pixelsWide) / across : 1
-                    let boxes = (found["boxes"] as? [[Double]] ?? []).filter { $0.count == 4 }
-                    guard let png = Self.blackedOut(rep, boxes: boxes, scale: scale) else {
-                        answer(AgentRefusal(code: "no_picture", message: "No picture").said)
-                        return
-                    }
-                    answer(["png": png.base64EncodedString(), "width": rep.pixelsWide, "height": rep.pixelsHigh,
-                            "blackedOut": boxes.count, "page": session.handle(for: tab)])
+            switch taken {
+            case .failure(let error):
+                answer(AgentRefusal(code: "no_picture", message: error.localizedDescription).said)
+            case .success(let rep):
+                guard let png = rep.representation(using: .png, properties: [:]) else {
+                    return answer(AgentRefusal(code: "no_picture", message: "No picture").said)
                 }
+                answer(["png": png.base64EncodedString(), "width": rep.pixelsWide, "height": rep.pixelsHigh,
+                        "page": session.handle(for: tab)])
             }
         }
-    }
-
-    /// The picture as a PNG, with each box (top-left CSS pixels) painted
-    /// over.
-    static func blackedOut(_ rep: NSBitmapImageRep, boxes: [[Double]], scale: Double) -> Data? {
-        guard !boxes.isEmpty else { return rep.representation(using: .png, properties: [:]) }
-        guard let context = NSGraphicsContext(bitmapImageRep: rep) else { return nil }
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = context
-        NSColor.black.setFill()
-        let height = Double(rep.pixelsHigh)
-        // The context draws in points of the image's size; the boxes are in
-        // pixels of the page.
-        let points = rep.size.width > 0 ? rep.size.width / CGFloat(rep.pixelsWide) : 1
-        for box in boxes {
-            let x = box[0] * scale, y = box[1] * scale, w = box[2] * scale, h = box[3] * scale
-            NSRect(x: x * points, y: (height - y - h) * points, width: w * points, height: h * points).fill()
-        }
-        NSGraphicsContext.restoreGraphicsState()
-        return rep.representation(using: .png, properties: [:])
     }
 }

@@ -101,6 +101,8 @@ final class Bench {
     /// since a row built anew can appear before the one it replaces has
     /// gone: the last to appear answers, until the last one goes.
     static var hoverRows: [Tab.ID: (Bool) -> Void] = [:]
+    /// The same for the players at the sidebar's foot (TextPlayer).
+    static var hoverPlayers: [Tab.ID: (Bool) -> Void] = [:]
     /// Page views the bench keeps hold of after their tab let them go, for
     /// "holdpage" (Tests/closed_process.py).
     static var heldPages: [PageView] = []
@@ -179,7 +181,7 @@ final class Bench {
     /// nothing of yours, and scripts set them up with a defaults write.
     @MainActor
     enum Consent {
-        private static let mark = SwitchMark(service: "com.officecommun.search.bench")
+        private static let mark = SwitchMark(service: "io.github.romeet9.kern.bench")
         static var given: Bool { mark.given }
         static func grant() { mark.grant() }
         static func revoke() { mark.revoke() }
@@ -1269,7 +1271,7 @@ final class Bench {
             if request["again"] as? Bool == true {
                 guard let app = NSApp.mainMenu?.items.first?.submenu,
                       let index = app.items.firstIndex(where: { $0.title == "What's New…" }) else {
-                    answer(["error": "no What's New… in the Search menu"]); return
+                    answer(["error": "no What's New… in the Kern menu"]); return
                 }
                 browser.newsShowing = false
                 app.update()
@@ -1633,6 +1635,8 @@ final class Bench {
                 "settings": browser.tuning,
                 "welcome": browser.welcoming,
                 "passwords": browser.managing,
+                // The glass's blur, and the hole cut in it under a page.
+                "glass": GlassPanes.report(browser.window),
                 // A question hanging from the window (Ask), still unanswered.
                 "sheet": browser.window?.attachedSheet != nil,
                 // The button of that question that Return presses.
@@ -1968,6 +1972,15 @@ final class Bench {
             }
             step(1)
 
+        case "rowhover":
+            // The pointer on one of the column's rows, or gone from it
+            // ("off"), by the row's own answer. Test runs only.
+            guard Store.testing, let id = (request["id"] as? String)?.lowercased(),
+                  let row = Bench.hoverRows.first(where: { $0.key.uuidString.lowercased().hasPrefix(id) }) else {
+                answer(["error": "rowhover needs a row's id"]); return
+            }
+            row.value(request["off"] as? Bool != true)
+            answer(["ok": true])
         case "hoversweep":
             // The pointer taken down the column's rows and back, one row a
             // frame, for what each crossing costs: how many rows were built
@@ -3740,7 +3753,7 @@ final class Bench {
             // takes what the other wrote (ONLY: records whose names start
             // so), "stop". Test runs only.
             guard Store.testing else { answer(["error": "icloudpair only works on a --test run"]); return }
-            let suite = "com.officecommun.search.icloudpair.\(getpid())"
+            let suite = "io.github.romeet9.kern.icloudpair.\(getpid())"
             func state(_ extra: [String: Any] = [:]) -> [String: Any] {
                 var out: [String: Any] = ["joined": Bench.pair?.sync.joined ?? false,
                                           "records": (Bench.pair?.sync.ledger.values.keys.sorted() ?? [])]
@@ -3825,7 +3838,7 @@ final class Bench {
                 }
             }
             answer(["menus": menus, "fullScreenItems": fullScreen, "ai": browser.prefs.ai, "shipped": AI.shipped,
-                    "settingsPages": SettingsPanel.Page.allCases.filter { $0 != .ai || AI.shipped }.map(\.rawValue),
+                    "settingsPages": SettingsPanel.Page.blocks.flatMap { $0 }.filter { $0 != .ai || AI.shipped }.map(\.rawValue),
                     "settingsPage": browser.settingsPage.rawValue])
 
         case "textcheck":
@@ -3839,7 +3852,7 @@ final class Bench {
             let web = find(request, in: browser)?.built ?? browser.active?.built
             if let name = request["toggle"] as? String {
                 guard Store.ownContainer else {
-                    answer(["error": "textcheck toggle only works in a copy under its own bundle id — it would switch the real Search's setting"])
+                    answer(["error": "textcheck toggle only works in a copy under its own bundle id — it would switch the real Kern's setting"])
                     return
                 }
                 if name == "autocorrect" {
@@ -5064,8 +5077,8 @@ final class Bench {
                 return
             }
             let items = NSApp.mainMenu?.items.first { $0.submenu?.title == "Window" }?.submenu?.items ?? []
-            guard let item = items.first(where: { $0.title == "Search" }), let action = item.action else {
-                answer(["error": "no Search item in the Window menu", "items": items.map(\.title)])
+            guard let item = items.first(where: { $0.title == "Kern" }), let action = item.action else {
+                answer(["error": "no Kern item in the Window menu", "items": items.map(\.title)])
                 return
             }
             NSApp.sendAction(action, to: item.target, from: item)
@@ -6756,9 +6769,10 @@ final class Bench {
             guard Store.testing else { answer(["error": "site only works on a --test run — it would picture your tab"]); return }
             guard let path = request["path"] as? String else { answer(["error": "site needs a path"]); return }
             guard let tab = browser.active, !tab.isBlank else { answer(["error": "no page on screen"]); return }
-            let deeper = request["security"] as? Bool == true
+            let step: SiteCard.Step = request["security"] as? Bool == true ? .connection
+                : ["permissions": .permissions, "more": .more][request["step"] as? String ?? ""] ?? .front
             // On the ground: off screen there is no glass to stand on.
-            let host = NSHostingView(rootView: AnyView(SiteCard(browser: browser, tab: tab, deeper: deeper) {}.fixedSize().background(Palette.ground)))
+            let host = NSHostingView(rootView: AnyView(SiteCard(browser: browser, tab: tab, step: step) {}.fixedSize().background(Palette.ground)))
             host.frame = NSRect(origin: .zero, size: host.fittingSize)
             let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
             window.appearance = NSApp.effectiveAppearance
@@ -7544,6 +7558,7 @@ final class Bench {
                                                        "developerExtras": web.flatMap { $0.configuration.preferences.value(forKey: "developerExtrasEnabled") as? Bool } ?? false]
                 .merging(SidePanelPages.shared.siteReport(in: browser)) { a, _ in a }
             case .downloads: content = ["kind": "downloads"]
+            case .claude: content = ["kind": "claude"]
             case nil: break
             }
             // Where the panel's page and every page sit in the window, from
@@ -7581,6 +7596,81 @@ final class Bench {
                 guard Store.testing else { answer(["error": "sidepanel toggle only works on a --test run"]); return }
                 browser.toggleSitePanel()
                 answer(["shown": browser.sidePanelShown])
+            case "claude":
+                // Claude, up or away; "step" and "say" as clicked and typed
+                // there. Test runs only.
+                guard Store.testing else { answer(["error": "sidepanel claude only works on a --test run"]); return }
+                let talk = ClaudeTalk.of(browser)
+                switch request["step"] as? String {
+                case "state": break
+                case "screen": if let screen = (request["say"] as? String).flatMap(ClaudeConnecting.Screen.init) { talk.step = .connect; talk.flow.show(screen) }
+                case "ticked": if let line = (request["say"] as? String).flatMap(Int.init) { talk.flow.tick(line) }
+                case "way": talk.flow.pick(request["say"] as? String == "work" ? .work : request["say"] as? String == "api" ? .api : .account)
+                case "next": if talk.flow.canGoOn { talk.flow.goOn() }
+                case "previous": talk.flow.back()
+                case "chat": talk.step = .chat
+                case "signin": talk.signIn()
+                case "chats": talk.place = .chats
+                case "settings": talk.place = .settings
+                case "find": talk.finding = request["say"] as? String
+                case "start": talk.draft = request["say"] as? String ?? ""; talk.start()
+                case "open": if let chat = talk.past.first(where: { $0.title == request["say"] as? String }) { talk.open(chat) }
+                case "logout": talk.confirming = .logOut(another: request["say"] as? String == "another")
+                case "clear": talk.confirming = .deleteAll
+                case "remove": if let chat = talk.past.first(where: { $0.title == request["say"] as? String }) { talk.confirming = .delete(chat) }
+                case "sure", "unsure": talk.confirmed(request["step"] as? String == "sure")
+                case "light": talk.letLight(request["say"] as? String == "on")
+                case "keep": ClaudeChats.shared.keep(request["say"] as? String == "on")
+                case "now": talk.sendNow()
+                case "takeback": talk.takeBack()
+                case "change": if let line = talk.lines.last(where: { if case .mine = $0.what { true } else { false } }) { talk.change(line.id, to: request["say"] as? String ?? "") }
+                case "differently": talk.again([request["say"] as? String ?? ""])
+                case "new": talk.startOver()
+                case "stop": talk.stop()
+                case "again": talk.again()
+                case "yes", "no": if talk.question != nil { talk.reply(request["step"] as? String == "yes") }
+                case "acts": talk.letAct(request["say"] as? String == "on")
+                case "carryon": talk.carryOn()
+                case "notice": ClaudeOutside.of(browser).say((request["say"] as? String).map { .init(kind: $0 == "asks" ? .asks : $0 == "trouble" ? .trouble : .done, title: "Send this booking?", more: "Wheel throwing, Sat 16 January") })
+                case "showme": talk.showMe()
+                case "tip": ClaudeOutside.of(browser).tip = request["say"] as? String == "off" ? nil : ClaudeOutside.of(browser).door
+                case "hand":
+                    // A press of yours in the page, by way of the window as a
+                    // real one comes: "x y", or "x y x y" for a drag.
+                    let at = (request["say"] as? String ?? "").split(separator: " ").compactMap { Double($0) }
+                    if let web = browser.active?.built, let window = web.window, at.count >= 2 {
+                        func spot(_ i: Int) -> NSPoint { web.convert(NSPoint(x: at[i], y: web.isFlipped ? at[i + 1] : web.bounds.height - at[i + 1]), to: nil) }
+                        let from = spot(0), to = at.count >= 4 ? spot(2) : from
+                        func send(_ type: NSEvent.EventType, _ part: Double) {
+                            let place = NSPoint(x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part)
+                            let event = NSEvent.mouseEvent(with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                           windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+                            if let event { NSApp.postEvent(event, atStart: false) }
+                        }
+                        send(.leftMouseDown, 0)
+                        if at.count >= 4 { for i in 1...8 { send(.leftMouseDragged, Double(i) / 8) } }
+                        send(.leftMouseUp, 1)
+                    }
+                case "about": if let words = ClaudeMarks.of(browser).selected { talk.about(words.text, asking: request["say"] as? String) }
+                case "model": if let say = request["say"] as? String { talk.choose(say) }
+                case "pick": talk.picking.toggle()
+                case "tab":
+                    if let id = request["tab"] as? String, let tab = talk.offered.first(where: { $0.id.uuidString.lowercased().hasPrefix(id.lowercased()) }) { talk.toggle(tab) }
+                case "back": if let chat = talk.past.first(where: { $0.id != talk.chatID }) { talk.open(chat) }
+                default:
+                    if let say = request["say"] as? String { talk.draft = say; talk.send() } else { browser.toggleClaudePanel() }
+                }
+                answer(["shown": browser.sidePanelShown, "screen": talk.step == .chat ? "chat" : talk.flow.screen.rawValue, "lines": talk.lines.map { "\($0.what)".prefix(900).description }, "answering": talk.answering,
+                        "attached": talk.attached.map(\.label), "past": talk.past.map(\.title), "models": talk.models.map(\.name), "model": talk.model, "command": talk.flow.lines.first?.command ?? "",
+                        "place": "\(talk.place)", "waiting": talk.waiting ?? "", "draft": talk.draft, "confirming": talk.confirming?.title ?? "", "account": [talk.account?.email, talk.account?.plan].compactMap { $0 },
+                        "lit": ClaudeLamp.of(browser).tab != nil, "phase": "\(ClaudeMarks.of(browser).phase)", "mood": "\(ClaudeOutside.of(browser).mood)", "name": ClaudeOutside.of(browser).name,
+                        "notice": ClaudeOutside.of(browser).notice.map { [$0.title, $0.more] } ?? [], "selected": ClaudeMarks.of(browser).selected?.text ?? "", "quote": talk.quote ?? "",
+                        "marks": browser.tabs.compactMap { tab in tab.claude.map { "\(tab.label): \($0)" } }, "ticks": ClaudeMarks.of(browser).ticks.count, "paused": talk.paused,
+                        "question": talk.question.map { q in [q.title, q.more, q.yes] + q.details.map { "\($0.name): \($0.value)" } } ?? [],
+                        "steps": talk.lines.flatMap { line -> [String] in
+                            guard case .answer(let a) = line.what else { return [] }
+                            return a.steps.map { "\($0.state): \($0.text)" }
+                        }])
             case "touch":
                 // A real click in the panel's page, as the event watcher
                 // records one (Extensions.touched). Test runs only.

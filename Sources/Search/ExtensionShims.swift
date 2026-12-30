@@ -36,7 +36,7 @@ enum ExtensionShims {
     /// 230 KB, almost all of it for the worker and the extension's pages,
     /// and a content script never runs a line of that part (see contentShim).
     nonisolated static let contentFile = "search-shim-content.js"
-    nonisolated static let contentEnd = "/* Search: a content script's shim ends here */"
+    nonisolated static let contentEnd = "/* Kern: a content script's shim ends here */"
     /// Search's passkey patch, put first in every script an extension runs in
     /// a page's own world (see Passkeys.swift, and `first` in the script).
     nonisolated static let passkeys = "search-passkeys.js"
@@ -72,8 +72,8 @@ enum ExtensionShims {
     /// told from the extension's own in what executeScript answers.
     nonisolated static let guardMark = "__search-guard__"
     /// The first line of a worker that already carries the shim.
-    nonisolated static let marker = "/* Search: Chrome APIs WebKit lacks, filled in (ExtensionShims.swift) */"
-    nonisolated static let ender = "/* Search: end of shim */"
+    nonisolated static let marker = "/* Kern: Chrome APIs WebKit lacks, filled in (ExtensionShims.swift) */"
+    nonisolated static let ender = "/* Kern: end of shim */"
 
     // MARK: - at install
 
@@ -657,7 +657,7 @@ enum ExtensionShims {
             return "import \"\(spec.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\""))\";"
         }
         do {
-            try ("// Search: this page's module scripts, in their order (ExtensionShims.chainModules).\n" + imports.joined(separator: "\n") + "\n")
+            try ("// Kern: this page's module scripts, in their order (ExtensionShims.chainModules).\n" + imports.joined(separator: "\n") + "\n")
                 .write(to: directory.appendingPathComponent(name), atomically: true, encoding: .utf8)
         } catch { return nil }
         // The first tag, its other attributes kept (blocking="render"), now
@@ -3317,7 +3317,7 @@ enum ExtensionShims {
         }
         return;
       }
-      /* Search: a content script's shim ends here */
+      /* Kern: a content script's shim ends here */
 
       // An extension's page framed in a website, as Vimium's Vomnibar is:
       // its content script focuses the frame on a key press, and the page
@@ -3932,7 +3932,7 @@ enum ExtensionShims {
       // it can't: a rejection, or lastError for a callback.
       const refuse = (what) => (...args) => {
         const callback = args.length && typeof args[args.length - 1] === "function" ? args.pop() : null;
-        const error = new Error(what + " isn't available in Search");
+        const error = new Error(what + " isn't available in Kern");
         if (!callback) return Promise.reject(error);
         withLastError(error, callback);
       };
@@ -4100,7 +4100,7 @@ enum ExtensionShims {
           // The sound of a screen or a tab alone: WebKit records none.
           if (desktopId(c.video) === null) {
             stream.getTracks().forEach((t) => t.stop());
-            throw new DOMException("Search can't record the sound of a screen or a tab", "NotFoundError");
+            throw new DOMException("Kern can't record the sound of a screen or a tab", "NotFoundError");
           }
           const [track] = stream.getVideoTracks();
           const want = displayVideo(c.video);
@@ -7431,7 +7431,7 @@ enum ExtensionShims {
 
     static func answer(_ message: Any, from context: WKWebExtensionContext, owner: Extensions) async throws -> Any? {
         guard let body = message as? [String: Any], let api = body["api"] as? String else {
-            return ["error": "Not a Search message"]
+            return ["error": "Not a Kern message"]
         }
         let args = body["args"] as? [Any] ?? []
         do {
@@ -8048,7 +8048,7 @@ enum ExtensionShims {
         case "downloads.erase":
             return []
         case "downloads.pause", "downloads.resume", "downloads.cancel", "downloads.removeFile", "downloads.getFileIcon":
-            throw Unsupported(what: "\(api) isn't available in Search yet")
+            throw Unsupported(what: "\(api) isn't available in Kern yet")
 
         // MARK: side panel — the window's, beside the page (SidePanel.swift)
         case "sidePanel.setOptions":
@@ -8569,7 +8569,7 @@ enum ExtensionShims {
             ) {
                 await owner.ask(
                     "wants to read your clipboard",
-                    detail: "Allow \u{201C}\(name)\u{201D} to read text on your clipboard when you press a key or click? Search remembers your choice until you remove the extension.",
+                    detail: "Allow \u{201C}\(name)\u{201D} to read text on your clipboard when you press a key or click? Kern remembers your choice until you remove the extension.",
                     context: context
                 )
             }
@@ -8641,7 +8641,7 @@ enum ExtensionShims {
             if let old = awake[scope] { IOPMAssertionRelease(old) }
             var assertion: IOPMAssertionID = 0
             let kind = (display ? kIOPMAssertionTypePreventUserIdleDisplaySleep : kIOPMAssertionTypePreventUserIdleSystemSleep) as CFString
-            if IOPMAssertionCreateWithName(kind, IOPMAssertionLevel(kIOPMAssertionLevelOn), "An extension in Search" as CFString, &assertion) == kIOReturnSuccess {
+            if IOPMAssertionCreateWithName(kind, IOPMAssertionLevel(kIOPMAssertionLevelOn), "An extension in Kern" as CFString, &assertion) == kIOReturnSuccess {
                 awake[scope] = assertion
             }
             return nil
@@ -8650,7 +8650,7 @@ enum ExtensionShims {
             return nil
         case "power.reportActivity":
             var assertion: IOPMAssertionID = 0
-            IOPMAssertionDeclareUserActivity("An extension in Search" as CFString, kIOPMUserActiveLocal, &assertion)
+            IOPMAssertionDeclareUserActivity("An extension in Kern" as CFString, kIOPMUserActiveLocal, &assertion)
             return nil
 
         // MARK: browsing data
@@ -8704,7 +8704,7 @@ enum ExtensionShims {
         case "readingList.query":
             return []
         case "readingList.addEntry", "readingList.removeEntry", "readingList.updateEntry":
-            throw Unsupported(what: "Search has no reading list")
+            throw Unsupported(what: "Kern has no reading list")
 
         // MARK: system
         case "system.cpu.getInfo":
@@ -8761,7 +8761,7 @@ enum ExtensionShims {
             if let collapsed = props["collapsed"] as? Bool, collapsed != group.collapsed { browser.toggleTabGroup(group.id) }
             return chromeGroup(browser.tabGroups.first { $0.id == group.id } ?? group)
         case "tabGroups.move":
-            throw Unsupported(what: "Search can't move a tab group for an extension")
+            throw Unsupported(what: "Kern can't move a tab group for an extension")
         case "tabs.group":
             let places: [Any] = first as? [Any] ?? []
             let tabs = places.compactMap { located($0, context: context, owner: owner) }
@@ -8815,7 +8815,7 @@ enum ExtensionShims {
             throw Unsupported(what: "getAuthToken needs a Google account signed into Chrome; this extension would need launchWebAuthFlow instead")
 
         default:
-            throw Unsupported(what: "\(api) isn't available in Search")
+            throw Unsupported(what: "\(api) isn't available in Kern")
         }
     }
 
@@ -8880,7 +8880,7 @@ enum ExtensionShims {
           const browser = chrome;
         """#
         let text = #"""
-        /* Search: a user script (chrome.userScripts) */
+        /* Kern: a user script (chrome.userScripts) */
         search_user_script: {
           const __searchHref = location.href;
           const __searchGlob = (g) => new RegExp("^" + g.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$");
@@ -8949,7 +8949,7 @@ enum ExtensionShims {
     /// already keeps local addresses from pages, as the other policies ask.
     nonisolated static func checkWhenSet(_ name: String, _ value: Any?) throws {
         guard name == "privacy.network.webRTCIPHandlingPolicy", value as? String == "disable_non_proxied_udp" else { return }
-        throw Unsupported(what: "Search doesn't keep WebRTC to the proxy: video calls go around it.")
+        throw Unsupported(what: "Kern doesn't keep WebRTC to the proxy: video calls go around it.")
     }
 
     /// Whose a setting is, as Chrome says it. The proxy can be held by
@@ -9224,7 +9224,7 @@ enum ExtensionAuth {
         static let longest: TimeInterval = 60
 
         static func failure(_ why: String) -> Error {
-            NSError(domain: "Search", code: 1, userInfo: [NSLocalizedDescriptionKey: why])
+            NSError(domain: "Kern", code: 1, userInfo: [NSLocalizedDescriptionKey: why])
         }
 
         let extensionID: String

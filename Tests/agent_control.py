@@ -12,7 +12,7 @@ Checked: nothing happens until the question is answered, and only one
 question at a time; the agent's own tab on a page served from 127.0.0.1, read with a
 password's value kept in the page; typing checked; a real click and the page
 it leads to; addresses Search won't go to and keys it won't press; a
-picture with the password blacked out; your tabs unseen unless allowed,
+picture of the page whole; your tabs unseen unless allowed,
 read-only when allowed, a private one never; Stop dropping the connection;
 Don't Allow for that one alone, the one waiting asked at once and the
 refused one not straight back; Don't Allow All. The pill gone as soon as
@@ -294,12 +294,12 @@ def main():
         again, _ = a.tool("read_page", page="p1")
         t.ok("what was typed in the password stays in the page", "new-secret-9" not in json.dumps(again), again)
 
-        # ---- a picture, blacked out where it must be
+        # ---- a picture, of the page whole
         shot, err = a.tool("screenshot", page="p1")
         image = next((c for c in shot if c["type"] == "image"), None) if not err else None
         about = json.loads(next((c["text"] for c in shot if c["type"] == "text"), "{}")) if not err else {}
         t.ok("a picture of its own tab", image and base64.b64decode(image["data"])[:4] == b"\x89PNG", shot if err else about)
-        t.ok("with the password blacked out", about.get("blackedOut", 0) >= 1, about)
+        t.ok("with nothing blacked out", not err and "blackedOut" not in about, about)
 
         # ---- refusals, decided in Search
         for bad in ("file:///etc/hosts", "search://settings", "search://passwords", "javascript:alert(1)"):
@@ -356,11 +356,11 @@ def main():
         st = sv.cmd({"do": "probe"})
         t.ok("M1: no question raised for it", st.get("asking", "") == "", st.get("asking"))
 
-        # ---- M2: frames and closed roots blacked out
+        # ---- M2: frames and closed roots in the picture too
         x, err = a.tool("open_tab", url=f"{BASE}/frames")
         shot, err = a.tool("screenshot", page=x.get("page"))
         about = json.loads(next((c["text"] for c in shot if c["type"] == "text"), "{}")) if not err else {}
-        t.ok("M2: the password, the frame and the closed root blacked out", about.get("blackedOut") == 3, about)
+        t.ok("M2: a page of frames pictured whole", not err and "blackedOut" not in about, about)
         a.tool("close_tab", page=x.get("page"))
         a.tool("close_tab", page=perm)
 
@@ -839,7 +839,7 @@ def main():
 
         # ---- L4: search-mcp won't speak to a socket that isn't Search's
         fake_world = f"agent-fake-{os.getpid()}"
-        fake = f"{os.path.expanduser('~')}/Library/Application Support/Search ({fake_world})"
+        fake = f"{os.path.expanduser('~')}/Library/Application Support/Kern ({fake_world})"
         try:
             os.makedirs(f"{fake}/Agent", mode=0o700)
             open(f"{fake}/Agent/agent.sock", "w").close()

@@ -16,7 +16,7 @@ import Security
 //
 // What the updater leaves alone, on purpose: everything in
 // ~/Library/Application Support/Search, the defaults under
-// com.officecommun.search, and the keychain. The session, the pins, the
+// io.github.romeet9.kern, and the keychain. The session, the pins, the
 // history, the passwords — none of it is read, moved or rewritten here. Only
 // the bundle changes hands, and it keeps its bundle id and its signing
 // identity, so the keychain items the old build made open for the new one.
@@ -49,6 +49,11 @@ final class Updater: ObservableObject {
         return URL(string: "https://officecommun.com/search/appcast.json")!
         #endif
     }()
+
+    /// Whether there is a feed to read. Kern has none yet: the addresses above
+    /// are Search's, signed by Office Commun, and would offer their app in
+    /// place of this one. Only a test run, with a feed of its own, reads one.
+    static var hasFeed: Bool { overridden }
 
     static var overridden: Bool {
         Store.testing && ProcessInfo.processInfo.environment["SEARCH_FEED"] != nil
@@ -134,6 +139,7 @@ final class Updater: ObservableObject {
     func checkIfDue(then say: @escaping (String) -> Void) {
         self.say = say
         Swap.sweep()
+        guard Updater.hasFeed else { return }
         // And again every hour for as long as the app is up — a browser that
         // is left open for a week would otherwise never look.
         if clock == nil {
@@ -158,12 +164,16 @@ final class Updater: ObservableObject {
     /// Search › Check for Updates…: the result is said in the line at the
     /// foot of the window, and an available update is offered in the menu.
     func checkByHand() {
+        guard Updater.hasFeed else {
+            Links.openReleases()
+            return
+        }
         switch stage {
         case .ready(let next):
-            say?("Search \(next.version) is ready — relaunch to use it")
+            say?("Kern \(next.version) is ready — relaunch to use it")
             return
         case .fetching(let next):
-            say?("Search \(next.version) is downloading…")
+            say?("Kern \(next.version) is downloading…")
             return
         default: break
         }
@@ -171,7 +181,7 @@ final class Updater: ObservableObject {
         say?("Checking for updates…")
         check(byHand: true) { [weak self] found in
             guard let self else { return }
-            if found == nil { self.say?("Search is up to date"); return }
+            if found == nil { self.say?("Kern is up to date"); return }
             // The waiting branch or `take` announces the next state afterward.
         }
     }
@@ -180,6 +190,7 @@ final class Updater: ObservableObject {
     /// names, or nil when this is the latest; what becomes of it after that
     /// is said through the line handed to `checkIfDue`.
     func check(byHand: Bool = false, then done: @escaping (Release?) -> Void) {
+        guard Updater.hasFeed else { done(nil); return }
         guard !checking else { return }
         checking = true
         Task { [weak self] in
@@ -214,7 +225,7 @@ final class Updater: ObservableObject {
             case .waiting(let known) where known == found: break
             case .none, .offered, .waiting:
                 stage = .waiting(found)
-                say?("Search \(found.version) is out — choose Install Update in the Search menu")
+                say?("Kern \(found.version) is out — choose Install Update in the Kern menu")
             }
         }
     }
@@ -269,7 +280,7 @@ final class Updater: ObservableObject {
     func openDisk() {
         guard case .offered(let release) = stage, !fetchingDisk else { return }
         fetchingDisk = true
-        say?("Downloading Search \(release.version)…")
+        say?("Downloading Kern \(release.version)…")
         Task.detached(priority: .utility) {
             let result: Result<URL, Error>
             do { result = .success(try await Swap.disk(release)) } catch { result = .failure(error) }
@@ -281,7 +292,7 @@ final class Updater: ObservableObject {
                     if Store.testing { Updater.diskVerdict = "verified" } else { NSWorkspace.shared.open(dmg) }
                 case .failure(let error):
                     Updater.diskVerdict = "refused: \(error)"
-                    say?("That download didn't check out — get Search from searchbrowser.app")
+                    say?("That download didn't check out — get Kern from its GitHub page")
                 }
             }
         }
@@ -304,7 +315,7 @@ final class Updater: ObservableObject {
         case .none, .offered, .waiting: break
         }
         stage = .fetching(release)
-        say?("Search \(release.version) is downloading…")
+        say?("Kern \(release.version) is downloading…")
         Task.detached(priority: .utility) {
             let worked: Bool
             do {
@@ -333,8 +344,8 @@ final class Updater: ObservableObject {
         }
         stage = worked ? .ready(release) : .offered(release)
         say?(worked
-            ? "Search \(release.version) is ready — it's there the next time you open it"
-            : "Search \(release.version) is out — choose Download Update in the Search menu")
+            ? "Kern \(release.version) is ready — it's there the next time you open it"
+            : "Kern \(release.version) is out — choose Download Update in the Kern menu")
     }
 
     /// A test run's stage, set as told (the bench's `update stage`, and the
@@ -432,7 +443,7 @@ final class Updater: ObservableObject {
 
     /// The team that signs Search's releases, and with them its feed.
     nonisolated static let team = "7BYKA895MC"
-    nonisolated static let feedIdentifier = "com.officecommun.search.appcast"
+    nonisolated static let feedIdentifier = "io.github.romeet9.kern.appcast"
 
     /// The feed inside `packed`, if it is Office Commun's: appcast.json with
     /// a code signature (codesign keeps it in the file's extended attributes,
@@ -476,7 +487,7 @@ final class Updater: ObservableObject {
     // ("require later"): CryptoKit has ML-DSA only from macOS 26, and Search
     // runs from 14, where this check is skipped.
 
-    nonisolated static let log = Logger(subsystem: "com.officecommun.search", category: "Updater")
+    nonisolated static let log = Logger(subsystem: "io.github.romeet9.kern", category: "Updater")
 
     /// The ML-DSA-65 public key that signs the feed: base64 of its raw
     /// representation, as `scripts/mldsa-keygen` prints it. EMPTY UNTIL THAT
@@ -492,7 +503,7 @@ final class Updater: ObservableObject {
     nonisolated static let postQuantumBackupKey = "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"  // gitleaks:allow (a public key)
     /// Signed with this context, so the signature means "Search's feed" and
     /// nothing else signed by the same key.
-    nonisolated static let postQuantumContext = Data("com.officecommun.search.appcast".utf8)
+    nonisolated static let postQuantumContext = Data("io.github.romeet9.kern.appcast".utf8)
     nonisolated static let postQuantumFile = "appcast.json.mldsa65"
 
     enum PostQuantum: Equatable {
@@ -702,7 +713,7 @@ private enum Swap {
         guard let expected = release.dmgSha256 else { throw Refused.hash }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("search-disk-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let dmg = folder.appendingPathComponent("Search \(release.version).dmg")
+        let dmg = folder.appendingPathComponent("Kern \(release.version).dmg")
         try await download(release.dmg, to: dmg)
         guard try digest(of: dmg) == expected else { throw Refused.hash }
         var code: SecStaticCode?

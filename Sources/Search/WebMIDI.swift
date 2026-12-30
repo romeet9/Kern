@@ -182,7 +182,7 @@ import WebKit
     }
 
     func start() -> Bool {
-        let name = "Search MIDI Input" as CFString
+        let name = "Kern MIDI Input" as CFString
         guard MIDIClientCreateWithBlock(name, &client, { [weak self] notification in
             switch notification.pointee.messageID {
             case .msgSetupChanged, .msgObjectAdded, .msgObjectRemoved, .msgPropertyChanged:

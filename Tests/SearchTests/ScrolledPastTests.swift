@@ -26,7 +26,7 @@ final class ScrolledPastTests: XCTestCase {
 
         prefs.floatOwn = .never
         prefs.floatsScrolled = true
-        XCTAssertTrue(NativePiP.allowed, "with Search's window chosen too")
+        XCTAssertTrue(NativePiP.allowed, "with Kern's window chosen too")
         XCTAssertEqual(prefs.floatOwn, .never)
         prefs.floatOwn = .tabs
         XCTAssertTrue(Preferences().floatsScrolled)

@@ -317,7 +317,7 @@ final class NativePiPTests: XCTestCase {
         window.fakeOnActiveSpace = false
         window.fakeOcclusion = []
         browser.appLeft()
-        XCTAssertTrue(browser.liftedAway, "Leaving Search while window is on another Space marks auto-float active")
+        XCTAssertTrue(browser.liftedAway, "Leaving Kern while window is on another Space marks auto-float active")
 
         // A multi-monitor focus shift briefly activates Search while the browser window is
         // still on Desktop 1: appBack must keep the auto-lifted video out.
@@ -359,7 +359,7 @@ final class NativePiPTests: XCTestCase {
         defer { other.closeAll() }
         Front.shared.set(other)
         browser.appBack()
-        XCTAssertTrue(browser.liftedAway, "Activating Search through another window leaves PiP out while the source is covered")
+        XCTAssertTrue(browser.liftedAway, "Activating Kern through another window leaves PiP out while the source is covered")
         browser.windowReturned(appActive: true)
         XCTAssertTrue(browser.liftedAway, "A return notification leaves PiP out while the source is covered")
         window.fakeOcclusion = .visible
@@ -369,10 +369,10 @@ final class NativePiPTests: XCTestCase {
         // The other Search window can take focus before the source moves.
         window.setFrameOrigin(NSPoint(x: screen.frame.maxX - 1, y: onScreen.minY))
         browser.windowMoved(appActive: true)
-        XCTAssertTrue(browser.liftedAway, "Parking the source floats even when another Search window is active")
+        XCTAssertTrue(browser.liftedAway, "Parking the source floats even when another Kern window is active")
         window.setFrame(onScreen, display: false)
         browser.windowMoved(appActive: true)
-        XCTAssertFalse(browser.liftedAway, "Returning the source to view lands PiP while Search remains active")
+        XCTAssertFalse(browser.liftedAway, "Returning the source to view lands PiP while Kern remains active")
     }
 
     func testIframeFloatIsolationScriptAndSubframeWatch() {

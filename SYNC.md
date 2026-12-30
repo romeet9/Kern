@@ -1,5 +1,7 @@
 # Sync
 
+> Written by Office Commun for Search. Kern keeps the code, but iCloud sync is unavailable in it: that needs an Apple developer certificate and a container of its own.
+
 How Search on iPhone and Search on the Mac share open tabs, pins, bookmarks
 and a few settings. Both apps follow this page exactly; change it in both
 or not at all.

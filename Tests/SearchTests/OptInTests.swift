@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class OptInTests: XCTestCase {
     private var store: UserDefaults!
-    private let suite = "com.officecommun.search.optin-tests-\(getpid())"
+    private let suite = "io.github.romeet9.kern.optin-tests-\(getpid())"
 
     override func setUp() {
         super.setUp()
@@ -17,14 +17,24 @@ final class OptInTests: XCTestCase {
         store = UserDefaults(suiteName: suite)
         store.removePersistentDomain(forName: suite)
         Site.reset()
+        OptIn.on = true
     }
 
     override func tearDown() {
+        OptIn.on = false
         store.removePersistentDomain(forName: suite)
         super.tearDown()
     }
 
     // MARK: - flags
+
+    /// The lists are Office Commun's: Kern offers neither on its own.
+    func testOffInKern() {
+        OptIn.on = false
+        XCTAssertFalse(OptIn.offered(store))
+        XCTAssertFalse(OptIn.cardOffers(store))
+        XCTAssertFalse(IPhoneAsk.open(store))
+    }
 
     func testOfferedUntilAnEmailIsGiven() {
         XCTAssertTrue(OptIn.offered(store), "nothing given: offered")
@@ -141,7 +151,7 @@ final class OptInTests: XCTestCase {
 
     func testHeadersCarryNoVersionOrLanguage() {
         let request = OptIn.request(email: "test+d@example.com", list: .news(iPhoneBeta: false), source: .settings)
-        XCTAssertEqual(request.value(forHTTPHeaderField: "User-Agent"), "Search")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "User-Agent"), "Kern")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Accept-Language"), "en")
         XCTAssertFalse(request.httpShouldHandleCookies)
         XCTAssertNil(OptIn.session.configuration.httpCookieStorage)
